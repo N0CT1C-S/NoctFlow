@@ -285,7 +285,17 @@ h1, h2, h3 {
 .noct-ws-polish input,
 .noct-ws-polish select,
 .noct-ws-polish textarea {
-  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease, opacity 150ms ease;
+  transition: border-color 120ms ease, opacity 120ms ease;
+}
+
+.noct-ws-polish .svelte-flow__pane {
+  background: var(--bg);
+}
+
+.noct-ws-polish .svelte-flow__minimap {
+  background: var(--surface) !important;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
 }
 
 .noct-ws-polish input:focus,
