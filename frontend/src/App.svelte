@@ -318,7 +318,7 @@
                     {/if}
                   </button>
                 </div>
-                <pre class="bg-neutral-900 border border-neutral-800 rounded p-2 font-mono text-[10px] text-neutral-400 whitespace-pre-wrap break-all">curl -X POST {webhookUrl} -H "Content-Type: application/json" -d '{"pesan":"tes"}'</pre>
+                <pre class="bg-neutral-900 border border-neutral-800 rounded p-2 font-mono text-[10px] text-neutral-400 whitespace-pre-wrap break-all">curl -X POST {webhookUrl} -H "Content-Type: application/json" -d '&#123;"pesan":"tes"&#125;'</pre>
               {:else}
                 <p class="text-[11px] text-neutral-500">Klik Simpan dulu untuk membuat URL webhook.</p>
               {/if}
