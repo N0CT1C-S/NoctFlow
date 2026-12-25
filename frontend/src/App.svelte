@@ -336,7 +336,7 @@
       if (!confirm('Buat workflow baru? Perubahan yang belum disimpan akan hilang.')) return;
     }
     savedId = null;
-    workflowName = 'Workflow Baru';
+    workflowName = `Workflow Baru ${workflows.length + 1}`;
     logs = [];
     selectedId = null;
     statusText = 'Siap';
@@ -415,7 +415,7 @@
     if (res.ok) {
       if (savedId === id) {
         savedId = null;
-        workflowName = 'Workflow Baru';
+        workflowName = `Workflow Baru ${workflows.length + 1}`;
       }
       await refreshAllData();
       showToast('Workflow dihapus');
@@ -481,10 +481,9 @@
 
   function addNode(nodeType, label) {
     const id = String(Date.now());
-    const anchor = nodes.find((n) => n.id === selectedId) || nodes[nodes.length - 1];
-    const position = anchor
-      ? { x: anchor.position.x + 260, y: anchor.position.y }
-      : { x: 180, y: 140 };
+    const col = nodes.length % 3;
+    const row = Math.floor(nodes.length / 3);
+    const position = { x: 180 + col * 260, y: 140 + row * 140 };
     nodes = [
       ...nodes,
       {
