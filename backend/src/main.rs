@@ -789,7 +789,7 @@ async fn main() {
                         .expect("ALLOWED_ORIGIN tidak valid"),
                 )
                 .allow_methods(Any)
-                .allow_headers(Any),
+                .allow_headers([axum::http::header::AUTHORIZATION, axum::http::header::CONTENT_TYPE]),
         )
         .with_state(state);
 
