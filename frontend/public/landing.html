@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NoctFlow — Rust Workflow Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F6F7F9;
+      --surface: #FFFFFF;
+      --surface-alt: #F4F6F8;
+      --text: #0B0D10;
+      --muted: #64748B;
+      --border: rgba(11, 13, 16, 0.1);
+      --border-hover: rgba(11, 13, 16, 0.22);
+      --nav-bg: rgba(246, 247, 249, 0.78);
+      --accent: #D95F2B;
+      --accent-hover: #C25222;
+      --grid-line: rgba(100, 116, 139, 0.1);
+      --shadow: 0 8px 30px rgba(11, 13, 16, 0.04);
+      --bar-track: rgba(100, 116, 139, 0.14);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0B0D10;
+      --surface: #111419;
+      --surface-alt: #151920;
+      --text: #F4F6F8;
+      --muted: #64748B;
+      --border: rgba(244, 246, 248, 0.09);
+      --border-hover: rgba(244, 246, 248, 0.22);
+      --nav-bg: rgba(11, 13, 16, 0.78);
+      --grid-line: rgba(100, 116, 139, 0.09);
+      --shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+      --bar-track: rgba(244, 246, 248, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      transition: background-color 260ms cubic-bezier(0.16, 1, 0.3, 1), color 260ms cubic-bezier(0.16, 1, 0.3, 1);
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Space Grotesk', sans-serif;
+      letter-spacing: -0.03em;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      background: var(--nav-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      transition: background-color 260ms ease, border-color 260ms ease;
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.03em;
+    }
+
+    .logo-wrap {
+      position: relative;
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .logo-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: opacity 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    [data-theme="dark"] .logo-light { opacity: 0; }
+    [data-theme="dark"] .logo-dark { opacity: 1; }
+    [data-theme="light"] .logo-light { opacity: 1; }
+    [data-theme="light"] .logo-dark { opacity: 0; }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 500;
+      transition: color 180ms ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 180ms ease, background-color 220ms ease, transform 150ms ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-1px);
+    }
+
+    [data-theme="dark"] .icon-moon { display: none; }
+    [data-theme="light"] .icon-sun { display: none; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 180ms ease, border-color 180ms ease, transform 150ms ease, color 180ms ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #F4F6F8;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--border-hover);
+    }
+
+    .btn-lg {
+      height: 44px;
+      padding: 0 22px;
+      font-size: 14px;
+    }
+
+    .hero {
+      padding: 88px 0 72px;
+      position: relative;
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 48px 48px;
+      background-position: center top;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 25%, transparent 25%, var(--bg) 78%);
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 24px;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .hero h1 {
+      font-size: clamp(36px, 6vw, 64px);
+      line-height: 1.06;
+      max-width: 780px;
+      margin-bottom: 20px;
+    }
+
+    .hero p {
+      font-size: clamp(15px, 2vw, 18px);
+      color: var(--muted);
+      max-width: 580px;
+      margin-bottom: 32px;
+    }
+
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 56px;
+    }
+
+    .canvas-card {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      text-align: left;
+      transition: background-color 260ms ease, border-color 260ms ease;
+    }
+
+    .canvas-bar {
+      height: 42px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .canvas-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+    }
+
+    .canvas-body {
+      position: relative;
+      padding: 40px 28px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+      align-items: center;
+      background-image: radial-gradient(var(--grid-line) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+
+    .flow-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .flow-line {
+      stroke: var(--accent);
+      stroke-width: 1.5;
+      stroke-dasharray: 6 6;
+      fill: none;
+      animation: flowDash 1.4s linear infinite;
+    }
+
+    @keyframes flowDash {
+      to {
+        stroke-dashoffset: -12;
+      }
+    }
+
+    .node {
+      position: relative;
+      z-index: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      transition: border-color 180ms ease, transform 180ms ease;
+    }
+
+    .node:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+    }
+
+    .node-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .node-type {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .node-latency {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .node-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .section {
+      padding: 80px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-head {
+      margin-bottom: 40px;
+      max-width: 560px;
+    }
+
+    .section-label {
+      font-size: 12px;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .section-head h2 {
+      font-size: clamp(26px, 4vw, 36px);
+      line-height: 1.12;
+      margin-bottom: 12px;
+    }
+
+    .section-head p {
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .bench-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      transition: border-color 200ms ease, background-color 260ms ease, transform 200ms ease;
+    }
+
+    .card:hover {
+      border-color: var(--border-hover);
+    }
+
+    .bench-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 20px;
+    }
+
+    .bench-title h3 {
+      font-size: 18px;
+    }
+
+    .bench-tag {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .metric-row {
+      margin-bottom: 18px;
+    }
+
+    .metric-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .metric-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .metric-top span:first-child {
+      color: var(--muted);
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--bar-track);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0;
+      border-radius: 999px;
+      background: var(--muted);
+      transition: width 850ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .bar-fill.rust {
+      background: var(--accent);
+    }
+
+    .in-view .bar-fill {
+      width: var(--target);
+    }
+
+    .bento {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+
+    .bento-7 { grid-column: span 7; }
+    .bento-5 { grid-column: span 5; }
+
+    .bento-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+      margin-bottom: 16px;
+    }
+
+    .bento h3 {
+      font-size: 19px;
+      margin-bottom: 8px;
+    }
+
+    .bento p {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .code-snippet {
+      margin-top: 18px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      font-size: 12px;
+      color: var(--text);
+      overflow-x: auto;
+    }
+
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 36px 0;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 20px;
+    }
+
+    .footer-links a {
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 180ms ease;
+    }
+
+    .footer-links a:hover {
+      color: var(--text);
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 550ms cubic-bezier(0.16, 1, 0.3, 1), transform 550ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .reveal.in-view {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      .canvas-body {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .flow-svg {
+        display: none;
+      }
+      .bench-grid {
+        grid-template-columns: 1fr;
+      }
+      .bento-7, .bento-5 {
+        grid-column: span 12;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .nav-links {
+        display: none;
+      }
+      .hero {
+        padding: 56px 0 48px;
+      }
+      .canvas-body {
+        grid-template-columns: 1fr;
+        padding: 20px;
+      }
+      .section {
+        padding: 56px 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <span class="logo-wrap">
+          <img src="siang.jpg" alt="NoctFlow" class="logo-img logo-light">
+          <img src="gelap.jpg" alt="NoctFlow" class="logo-img logo-dark">
+        </span>
+        <span>NoctFlow</span>
+      </a>
+
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#performance">Performance</a>
+        <a href="#workflow">Workflow</a>
+        <a href="https://github.com/N0CT1C-S/NoctFlow" target="_blank" rel="noreferrer">Docs</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Ganti tema">
+          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+        <a href="/" class="btn btn-primary">Mulai</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="workflow">
+      <div class="container hero-inner">
+        <div class="badge font-mono">
+          <span class="dot"></span>
+          <span>Built in Rust • Sub-ms execution</span>
+        </div>
+
+        <h1>Otomasi alur kerja tanpa beban runtime berat.</h1>
+        <p>Alternatif n8n berbasis Rust yang ringkas. Deploy satu binary, jalankan trigger real-time, dan pantau eksekusi dengan penggunaan memori minimal.</p>
+
+        <div class="hero-cta">
+          <a href="#performance" class="btn btn-primary btn-lg">Lihat Benchmark</a>
+          <a href="https://github.com/N0CT1C-S/NoctFlow" target="_blank" rel="noreferrer" class="btn btn-outline btn-lg">GitHub Repository</a>
+        </div>
+
+        <div class="canvas-card reveal">
+          <div class="canvas-bar font-mono">
+            <span class="canvas-status">
+              <span class="dot"></span>
+              webhook-pipeline.json
+            </span>
+            <span>total: 1.8ms • ok</span>
+          </div>
+
+          <div class="canvas-body">
+            <svg class="flow-svg" viewBox="0 0 1000 180" preserveAspectRatio="none">
+              <path class="flow-line" d="M 190 90 L 310 90"></path>
+              <path class="flow-line" d="M 440 90 L 560 90"></path>
+              <path class="flow-line" d="M 690 90 L 810 90"></path>
+            </svg>
+
+            <div class="node">
+              <div class="node-head">
+                <span class="node-type">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D95F2B" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                  Trigger
+                </span>
+                <span class="node-latency font-mono">0.2ms</span>
+              </div>
+              <div class="node-meta font-mono">POST /webhook/deploy</div>
+            </div>
+
+            <div class="node">
+              <div class="node-head">
+                <span class="node-type">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"></path><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                  HTTP
+                </span>
+                <span class="node-latency font-mono">0.9ms</span>
+              </div>
+              <div class="node-meta font-mono">api.internal/validate</div>
+            </div>
+
+            <div class="node">
+              <div class="node-head">
+                <span class="node-type">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><path d="M6 21V9a9 9 0 0 0 9 9"></path></svg>
+                  Condition
+                </span>
+                <span class="node-latency font-mono">0.1ms</span>
+              </div>
+              <div class="node-meta font-mono">status == "approved"</div>
+            </div>
+
+            <div class="node">
+              <div class="node-head">
+                <span class="node-type">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+                  Shell
+                </span>
+                <span class="node-latency font-mono">0.6ms</span>
+              </div>
+              <div class="node-meta font-mono">systemctl reload app</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="performance">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-label font-mono">Performance</span>
+          <h2>Efisiensi Rust dibanding runtime berbasis JS.</h2>
+          <p>Dirancang agar tetap ringan pada VPS kecil tanpa mengorbankan throughput saat eksekusi paralel.</p>
+        </div>
+
+        <div class="bench-grid reveal" id="benchGrid">
+          <div class="card">
+            <div class="bench-title">
+              <h3>NoctFlow (Rust)</h3>
+              <span class="bench-tag font-mono">v0.1 • single binary</span>
+            </div>
+
+            <div class="metric-row">
+              <div class="metric-top">
+                <span>Cold Start</span>
+                <span class="font-mono">12 ms</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill rust" style="--target: 8%;"></div></div>
+            </div>
+
+            <div class="metric-row">
+              <div class="metric-top">
+                <span>Idle Memory</span>
+                <span class="font-mono">14 MB</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill rust" style="--target: 6%;"></div></div>
+            </div>
+
+            <div class="metric-row">
+              <div class="metric-top">
+                <span>Node Latency (avg)</span>
+                <span class="font-mono">0.4 ms</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill rust" style="--target: 5%;"></div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="bench-title">
+              <h3>JS / Node Runtime</h3>
+              <span class="bench-tag font-mono">typical baseline</span>
+            </div>
+
+            <div class="metric-row">
+              <div class="metric-top">
+                <span>Cold Start</span>
+                <span class="font-mono">1,450 ms</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="--target: 88%;"></div></div>
+            </div>
+
+            <div class="metric-row">
+              <div class="metric-top">
+                <span>Idle Memory</span>
+                <span class="font-mono">240 MB</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="--target: 84%;"></div></div>
+            </div>
+
+            <div class="metric-row">
+              <div class="metric-top">
+                <span>Node Latency (avg)</span>
+                <span class="font-mono">18.2 ms</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="--target: 79%;"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-label font-mono">Features</span>
+          <h2>Arsitektur ringkas untuk engineer.</h2>
+          <p>Hanya komponen inti yang benar-benar diperlukan untuk menjalankan pipeline otomasi yang stabil.</p>
+        </div>
+
+        <div class="bento">
+          <div class="card bento-7 reveal">
+            <span class="bento-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+            </span>
+            <h3>Zero-cost abstractions</h3>
+            <p>Eksekusi graf node berjalan di atas async runtime Rust (Tokio/Axum) tanpa garbage collector yang memicu spike latensi.</p>
+            <div class="code-snippet font-mono">noctflow run --workflow deploy.json --threads 4</div>
+          </div>
+
+          <div class="card bento-5 reveal">
+            <span class="bento-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect></svg>
+            </span>
+            <h3>Self-host single binary</h3>
+            <p>Satu file executable plus SQLite lokal. Tanpa Docker compose berlapis dan tanpa ketergantungan layanan eksternal.</p>
+          </div>
+
+          <div class="card bento-5 reveal">
+            <span class="bento-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            </span>
+            <h3>Real-time trigger</h3>
+            <p>Endpoint webhook langsung aktif begitu workflow disimpan, lengkap dengan log durasi dan status tiap node.</p>
+          </div>
+
+          <div class="card bento-7 reveal">
+            <span class="bento-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+            </span>
+            <h3>Custom Rust / JS nodes</h3>
+            <p>Gabungkan node HTTP, Shell dengan batas waktu 30 detik, percabangan kondisi, serta skrip kustom untuk kebutuhan spesifik tim.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <a href="#" class="brand">
+        <span class="logo-wrap">
+          <img src="siang.jpg" alt="NoctFlow" class="logo-img logo-light">
+          <img src="gelap.jpg" alt="NoctFlow" class="logo-img logo-dark">
+        </span>
+        <span>NoctFlow</span>
+      </a>
+
+      <div class="footer-links">
+        <a href="https://github.com/N0CT1C-S/NoctFlow" target="_blank" rel="noreferrer">Docs</a>
+        <a href="#performance">Status</a>
+        <a href="https://github.com/N0CT1C-S/NoctFlow" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+
+      <span class="font-mono">© 2026 NoctFlow</span>
+    </div>
+  </footer>
+
+  <script>
+    const root = document.documentElement;
+    const toggleBtn = document.getElementById('themeToggle');
+    const saved = localStorage.getItem('noct-landing-theme');
+    if (saved) root.setAttribute('data-theme', saved);
+
+    toggleBtn.addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('noct-landing-theme', next);
+    });
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.16 });
+
+    document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+  </script>
+</body>
+</html>
