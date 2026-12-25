@@ -611,13 +611,12 @@
       <div class="flex items-center gap-2.5">
         <div
           class="w-7 h-7 rounded-lg flex items-center justify-center border"
-          style="background: var(--accent); color: var(--accent-text); border-color: var(--border-strong);"
+          style="background: var(--surface); border-color: var(--border-strong); overflow: hidden;"
         >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-            <path d="M5 17V7l7 10V7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="18.5" cy="7.5" r="2.2" fill="currentColor"/>
-            <path d="M18.5 10v7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-          </svg>
+          <span class="noct-logo w-full h-full block">
+            <img src="/siang.jpg" alt="NoctFlow" class="logo-light" />
+            <img src="/gelap.jpg" alt="NoctFlow" class="logo-dark" />
+          </span>
         </div>
         <span class="font-semibold text-sm tracking-tight">NoctFlow</span>
       </div>
@@ -926,7 +925,7 @@
         <button onclick={() => (nav = 'dashboard')} class="flex items-center gap-2 cursor-pointer shrink-0">
           <div
             class="w-7 h-7 rounded-lg flex items-center justify-center border"
-            style="background: var(--accent); color: var(--accent-text); border-color: var(--border-strong);"
+            style="background: var(--surface); border-color: var(--border-strong); overflow: hidden;"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
               <path d="M5 17V7l7 10V7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>

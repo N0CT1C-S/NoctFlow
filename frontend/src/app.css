@@ -168,17 +168,82 @@ input:-webkit-autofill:active {
 }
 
 .noct-auth-bg {
-  background-color: #0b0b0e;
+  background-color: var(--bg);
   background-image:
-    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.06), transparent 52%),
-    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px;
+    radial-gradient(ellipse 90% 55% at 50% -15%, color-mix(in srgb, var(--text) 9%, transparent), transparent),
+    linear-gradient(to right, color-mix(in srgb, var(--text) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text) 4%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px;
 }
 
-[data-theme="light"] .noct-auth-bg {
-  background-color: #f4f4f6;
-  background-image:
-    radial-gradient(circle at 50% 0%, rgba(0, 0, 0, 0.04), transparent 52%),
-    radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px;
+.noct-auth-panel {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border-color: var(--border);
 }
+
+.noct-auth-soft {
+  background: color-mix(in srgb, var(--surface-alt) 80%, transparent);
+  border-color: var(--border);
+}
+
+:root {
+  --bg: #F6F7F9;
+  --surface: #FFFFFF;
+  --surface-alt: #F4F6F8;
+  --text: #0B0D10;
+  --text-muted: #64748B;
+  --text-dim: #64748B;
+  --border: rgba(11, 13, 16, 0.12);
+  --border-strong: rgba(11, 13, 16, 0.22);
+  --accent: #D95F2B;
+  --accent-text: #F4F6F8;
+}
+
+[data-theme="dark"] {
+  --bg: #0B0D10;
+  --surface: #111419;
+  --surface-alt: #151920;
+  --text: #F4F6F8;
+  --text-muted: #94A3B8;
+  --text-dim: #64748B;
+  --border: rgba(244, 246, 248, 0.1);
+  --border-strong: rgba(244, 246, 248, 0.2);
+  --accent: #D95F2B;
+  --accent-text: #F4F6F8;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  transition: background-color 240ms cubic-bezier(0.16, 1, 0.3, 1), color 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+h1, h2, h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.font-mono, code, pre {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.noct-logo {
+  position: relative;
+  overflow: hidden;
+}
+
+.noct-logo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-theme="dark"] .noct-logo .logo-light { opacity: 0; }
+[data-theme="dark"] .noct-logo .logo-dark { opacity: 1; }
+[data-theme="light"] .noct-logo .logo-light { opacity: 1; }
+[data-theme="light"] .noct-logo .logo-dark { opacity: 0; }
