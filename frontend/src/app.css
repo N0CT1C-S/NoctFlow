@@ -166,3 +166,19 @@ input:-webkit-autofill:active {
   border-color: var(--border) !important;
   transition: background-color 5000s ease-in-out 0s;
 }
+
+.noct-auth-bg {
+  background-color: #0b0b0e;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.06), transparent 52%),
+    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+}
+
+[data-theme="light"] .noct-auth-bg {
+  background-color: #f4f4f6;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(0, 0, 0, 0.04), transparent 52%),
+    radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+}
