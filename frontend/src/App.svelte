@@ -422,6 +422,63 @@
     }
   }
 
+  let copiedNodes = $state([]);
+  let copiedEdges = $state([]);
+
+  function copySelectedNodes() {
+    const selected = nodes.filter((n) => n.selected || n.id === selectedId);
+    if (!selected.length) return;
+    const ids = new Set(selected.map((n) => n.id));
+    copiedNodes = selected.map((n) => JSON.parse(JSON.stringify(n)));
+    copiedEdges = edges
+      .filter((e) => ids.has(e.source) && ids.has(e.target))
+      .map((e) => JSON.parse(JSON.stringify(e)));
+    showToast(`${copiedNodes.length} node disalin`);
+  }
+
+  function pasteCopiedNodes() {
+    if (!copiedNodes.length) return;
+    const idMap = new Map();
+    const base = Date.now();
+    const newNodes = copiedNodes.map((n, i) => {
+      const nid = String(base + i);
+      idMap.set(n.id, nid);
+      return {
+        ...JSON.parse(JSON.stringify(n)),
+        id: nid,
+        selected: true,
+        position: { x: n.position.x + 40, y: n.position.y + 40 }
+      };
+    });
+    const newEdges = copiedEdges.map((e, i) => ({
+      ...JSON.parse(JSON.stringify(e)),
+      id: `e-${base}-${i}`,
+      source: idMap.get(e.source),
+      target: idMap.get(e.target)
+    }));
+    nodes = [...nodes.map((n) => ({ ...n, selected: false })), ...newNodes];
+    edges = [...edges, ...newEdges];
+    copiedNodes = newNodes.map((n) => JSON.parse(JSON.stringify(n)));
+    selectedId = newNodes[0].id;
+    showToast(`${newNodes.length} node ditempel`);
+  }
+
+  function handleCanvasKeydown(e) {
+    const tag = e.target?.tagName?.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+      if (nodes.some((n) => n.selected || n.id === selectedId)) {
+        e.preventDefault();
+        copySelectedNodes();
+      }
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+      if (copiedNodes.length) {
+        e.preventDefault();
+        pasteCopiedNodes();
+      }
+    }
+  }
+
   function addNode(nodeType, label) {
     const id = String(Date.now());
     const anchor = nodes.find((n) => n.id === selectedId) || nodes[nodes.length - 1];
@@ -599,7 +656,7 @@
   }
 </script>
 
-<svelte:window onclick={() => (saveMenuOpen = false)} />
+<svelte:window onkeydown={handleCanvasKeydown} onclick={() => (saveMenuOpen = false)} />
 
 {#if !authReady}
   <div class="h-screen flex items-center justify-center text-xs" style="background: var(--bg); color: var(--text-muted);">
