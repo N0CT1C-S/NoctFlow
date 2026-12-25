@@ -5,7 +5,7 @@
   import {
     Play, Save, Plus, Terminal, Send, Zap, Trash2,
     Copy, Check, GitBranch, Sun, Moon, RotateCcw,
-    ChevronDown, Download, FilePlus, User, LogOut, X, Mail
+    ChevronDown, Download, FilePlus, User, LogOut, X, Mail, Lock, Eye, EyeOff
   } from 'lucide-svelte';
 
   const API = 'http://localhost:3000';
@@ -38,6 +38,7 @@
   let authPass = $state('');
   let authName = $state('');
   let authError = $state('');
+  let showPass = $state(false);
 
   let nodes = $state.raw([
     {
@@ -877,28 +878,75 @@
   {/if}
 
   {#if authOpen}
-    <div class="fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div
+      class="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center z-50 p-4"
+      onclick={() => (authOpen = false)}
+      onkeydown={(e) => e.key === 'Escape' && (authOpen = false)}
+      role="dialog"
+      tabindex="-1"
+    >
       <div
-        class="noct-pop w-full max-w-sm rounded-2xl border p-6 shadow-2xl flex flex-col gap-4"
-        style="background: var(--surface); border-color: var(--border);"
+        class="noct-pop relative w-full max-w-[380px] rounded-2xl border p-7 shadow-2xl flex flex-col gap-5 overflow-hidden"
+        style="background: color-mix(in srgb, var(--surface) 94%, transparent); border-color: var(--border);"
+        onclick={(e) => e.stopPropagation()}
+        onkeydown={() => {}}
+        role="document"
       >
-        <div class="flex items-start justify-between">
+        <button
+          onclick={() => (authOpen = false)}
+          class="absolute right-4 top-4 p-1.5 rounded-lg cursor-pointer hover:bg-white/5"
+          style="color: var(--text-muted);"
+          aria-label="Tutup"
+        >
+          <X size={16} />
+        </button>
+
+        <div class="flex flex-col items-center text-center gap-2.5 pt-1">
+          <div
+            class="w-10 h-10 rounded-xl flex items-center justify-center border shadow-sm"
+            style="background: var(--accent); color: var(--accent-text); border-color: var(--border-strong);"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M5 17V7l7 10V7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="18.5" cy="7.5" r="2.2" fill="currentColor"/>
+              <path d="M18.5 10v7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
           <div>
-            <div class="text-base font-semibold tracking-tight">
-              {authMode === 'login' ? 'Masuk ke NoctFlow' : 'Daftar akun NoctFlow'}
+            <div class="text-lg font-semibold tracking-tight">
+              {authMode === 'login' ? 'Masuk ke NoctFlow' : 'Buat akun NoctFlow'}
             </div>
-            <div class="text-xs mt-0.5" style="color: var(--text-muted);">
-              Kelola workflow lokal dan sinkronisasi akunmu.
+            <div class="text-xs mt-1" style="color: var(--text-muted);">
+              {authMode === 'login' ? 'Lanjutkan ke workspace automasi kamu.' : 'Simpan dan kelola semua workflow dalam satu tempat.'}
             </div>
           </div>
-          <button onclick={() => (authOpen = false)} class="cursor-pointer" style="color: var(--text-muted);">
-            <X size={16} />
+        </div>
+
+        <div
+          class="grid grid-cols-2 p-1 rounded-xl border text-xs font-medium"
+          style="background: var(--surface-alt); border-color: var(--border);"
+        >
+          <button
+            type="button"
+            onclick={() => { authMode = 'login'; authError = ''; }}
+            class="py-1.5 rounded-lg cursor-pointer"
+            style="background: {authMode === 'login' ? 'var(--surface)' : 'transparent'}; color: {authMode === 'login' ? 'var(--text)' : 'var(--text-muted)'};"
+          >
+            Masuk
+          </button>
+          <button
+            type="button"
+            onclick={() => { authMode = 'register'; authError = ''; }}
+            class="py-1.5 rounded-lg cursor-pointer"
+            style="background: {authMode === 'register' ? 'var(--surface)' : 'transparent'}; color: {authMode === 'register' ? 'var(--text)' : 'var(--text-muted)'};"
+          >
+            Daftar
           </button>
         </div>
 
         <button
           onclick={loginGoogle}
-          class="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-medium cursor-pointer"
+          class="w-full flex items-center justify-center gap-2.5 py-2.5 px-3 rounded-xl border text-xs font-medium cursor-pointer hover:border-zinc-500"
           style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
         >
           <svg width="15" height="15" viewBox="0 0 24 24">
@@ -910,71 +958,74 @@
           Lanjutkan dengan Google
         </button>
 
-        <div class="flex items-center gap-2 text-[10px] uppercase tracking-widest" style="color: var(--text-dim);">
+        <div class="flex items-center gap-3 text-[10px] uppercase tracking-widest" style="color: var(--text-dim);">
           <div class="flex-1 h-px" style="background: var(--border);"></div>
           atau
           <div class="flex-1 h-px" style="background: var(--border);"></div>
         </div>
 
-        <form onsubmit={submitAuth} class="flex flex-col gap-2.5 text-xs">
+        <form onsubmit={submitAuth} class="flex flex-col gap-3 text-xs">
           {#if authMode === 'register'}
-            <input
-              bind:value={authName}
-              placeholder="Nama lengkap"
-              class="rounded-xl px-3 py-2 border outline-none focus:border-zinc-500"
-              style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
-            />
+            <div class="relative">
+              <User size={14} class="absolute left-3.5 top-3" style="color: var(--text-dim);" />
+              <input
+                bind:value={authName}
+                placeholder="Nama lengkap"
+                class="w-full rounded-xl pl-9 pr-3 py-2.5 border outline-none focus:border-zinc-500"
+                style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+              />
+            </div>
           {/if}
+
           <div class="relative">
-            <Mail size={13} class="absolute left-3 top-2.5" style="color: var(--text-dim);" />
+            <Mail size={14} class="absolute left-3.5 top-3" style="color: var(--text-dim);" />
             <input
               type="email"
               bind:value={authEmail}
-              placeholder="email@domain.com"
-              class="w-full rounded-xl pl-8 pr-3 py-2 border outline-none focus:border-zinc-500"
+              placeholder="nama@email.com"
+              autocomplete="email"
+              class="w-full rounded-xl pl-9 pr-3 py-2.5 border outline-none focus:border-zinc-500"
               style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
             />
           </div>
-          <input
-            type="password"
-            bind:value={authPass}
-            placeholder="Password"
-            class="rounded-xl px-3 py-2 border outline-none focus:border-zinc-500"
-            style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
-          />
+
+          <div class="relative">
+            <Lock size={14} class="absolute left-3.5 top-3" style="color: var(--text-dim);" />
+            <input
+              type={showPass ? 'text' : 'password'}
+              bind:value={authPass}
+              placeholder="Password"
+              autocomplete="current-password"
+              class="w-full rounded-xl pl-9 pr-9 py-2.5 border outline-none focus:border-zinc-500"
+              style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+            />
+            <button
+              type="button"
+              onclick={() => (showPass = !showPass)}
+              class="absolute right-3 top-2.5 p-0.5 cursor-pointer"
+              style="color: var(--text-dim);"
+              aria-label="Lihat password"
+            >
+              {#if showPass}
+                <EyeOff size={14} />
+              {:else}
+                <Eye size={14} />
+              {/if}
+            </button>
+          </div>
+
           {#if authError}
-            <p class="text-[11px] text-rose-500">{authError}</p>
+            <p class="text-[11px] text-rose-500 px-1">{authError}</p>
           {/if}
+
           <button
             type="submit"
-            class="mt-1 py-2.5 rounded-xl font-semibold cursor-pointer"
+            class="mt-1 py-2.5 rounded-xl font-semibold cursor-pointer hover:opacity-90"
             style="background: var(--accent); color: var(--accent-text);"
           >
-            {authMode === 'login' ? 'Masuk dengan Email' : 'Daftar dengan NoctFlow'}
+            {authMode === 'login' ? 'Masuk' : 'Daftar dengan NoctFlow'}
           </button>
         </form>
-
-        <div class="text-center text-xs" style="color: var(--text-muted);">
-          {#if authMode === 'login'}
-            Belum punya akun?
-            <button
-              onclick={() => (authMode = 'register')}
-              class="font-semibold underline cursor-pointer ml-1"
-              style="color: var(--text);"
-            >
-              Daftar NoctFlow
-            </button>
-          {:else}
-            Sudah punya akun?
-            <button
-              onclick={() => (authMode = 'login')}
-              class="font-semibold underline cursor-pointer ml-1"
-              style="color: var(--text);"
-            >
-              Masuk
-            </button>
-          {/if}
-        </div>
       </div>
     </div>
   {/if}
