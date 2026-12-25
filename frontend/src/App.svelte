@@ -558,38 +558,6 @@
       >
         <Play size={14} /> Run
       </button>
-
-      {#if user}
-        <div
-          class="flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-lg border text-xs"
-          style="background: var(--surface-alt); border-color: var(--border);"
-        >
-          <button
-            onclick={() => openSettings('akun')}
-            class="max-w-24 truncate font-medium cursor-pointer"
-          >{user.name}</button>
-          <button
-            onclick={logout}
-            class="p-1 rounded cursor-pointer hover:text-rose-500"
-            style="color: var(--text-muted);"
-            aria-label="Keluar"
-          >
-            <LogOut size={13} />
-          </button>
-        </div>
-      {:else}
-        <button
-          onclick={() => {
-            authError = '';
-            authMode = 'login';
-            authOpen = true;
-          }}
-          class="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border cursor-pointer font-medium"
-          style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
-        >
-          <User size={13} /> Masuk
-        </button>
-      {/if}
     </div>
   </header>
 
