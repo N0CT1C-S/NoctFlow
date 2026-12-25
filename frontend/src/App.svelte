@@ -5,10 +5,10 @@
   import {
     Play, Save, Plus, Terminal, Send, Zap, Trash2,
     Copy, Check, GitBranch, Sun, Moon, RotateCcw,
-    ChevronDown, Download, FilePlus, User, LogOut, X, Mail, Lock, Eye, EyeOff
+    ChevronDown, Download, FilePlus, User, LogOut, X, Mail, Lock, Eye, EyeOff, Settings, Server, Palette, Database, Shield
   } from 'lucide-svelte';
 
-  const API = 'http://localhost:3000';
+  let API = $state(localStorage.getItem('noct-api') || 'http://localhost:3000');
   const nodeTypes = { noct: NoctNode };
 
   let theme = $state(localStorage.getItem('noct-theme') || 'dark');
@@ -39,6 +39,13 @@
   let authName = $state('');
   let authError = $state('');
   let showPass = $state(false);
+  let settingsOpen = $state(false);
+  let settingsTab = $state('akun');
+  let showGrid = $state(localStorage.getItem('noct-grid') !== 'false');
+  let showMiniMap = $state(localStorage.getItem('noct-minimap') !== 'false');
+  let editName = $state('');
+  let apiInput = $state(localStorage.getItem('noct-api') || 'http://localhost:3000');
+  let pingStatus = $state('');
 
   let nodes = $state.raw([
     {
@@ -84,6 +91,68 @@
     if (t === 'shell') return '#22c55e';
     if (t === 'condition') return '#a855f7';
     return '#71717a';
+  }
+
+  function openSettings(tab = 'akun') {
+    settingsTab = tab;
+    editName = user?.name || '';
+    apiInput = API;
+    pingStatus = '';
+    settingsOpen = true;
+  }
+
+  function saveProfile() {
+    if (!user || !editName.trim()) return;
+    user = { ...user, name: editName.trim() };
+    localStorage.setItem('noct-user', JSON.stringify(user));
+    showToast('Profil diperbarui');
+  }
+
+  function toggleGrid() {
+    showGrid = !showGrid;
+    localStorage.setItem('noct-grid', String(showGrid));
+  }
+
+  function toggleMiniMap() {
+    showMiniMap = !showMiniMap;
+    localStorage.setItem('noct-minimap', String(showMiniMap));
+  }
+
+  async function saveApiUrl() {
+    const clean = apiInput.trim().replace(/\/$/, '') || 'http://localhost:3000';
+    API = clean;
+    localStorage.setItem('noct-api', clean);
+    pingStatus = 'Mengecek...';
+    try {
+      const res = await fetch(`${clean}/api/workflows`);
+      pingStatus = res.ok ? 'Terhubung' : `Error ${res.status}`;
+      if (res.ok) await fetchWorkflows();
+      showToast(res.ok ? 'Backend terhubung' : 'Backend merespons error', res.ok ? 'success' : 'error');
+    } catch {
+      pingStatus = 'Offline / tidak terjangkau';
+      showToast('Gagal terhubung ke backend', 'error');
+    }
+  }
+
+  function exportAllWorkflows() {
+    const blob = new Blob([JSON.stringify(workflows, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'noctflow-backup.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('Backup semua workflow diunduh');
+  }
+
+  function resetLocalPrefs() {
+    localStorage.removeItem('noct-api');
+    localStorage.removeItem('noct-grid');
+    localStorage.removeItem('noct-minimap');
+    API = 'http://localhost:3000';
+    apiInput = API;
+    showGrid = true;
+    showMiniMap = true;
+    showToast('Pengaturan lokal direset');
   }
 
   function toggleTheme() {
@@ -421,6 +490,15 @@
 
     <div class="flex items-center gap-2 shrink-0">
       <button
+        onclick={() => openSettings('akun')}
+        class="p-2 rounded-lg border cursor-pointer"
+        style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+        aria-label="Pengaturan"
+      >
+        <Settings size={14} />
+      </button>
+
+      <button
         onclick={toggleTheme}
         class="p-2 rounded-lg border cursor-pointer"
         style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
@@ -486,7 +564,10 @@
           class="flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-lg border text-xs"
           style="background: var(--surface-alt); border-color: var(--border);"
         >
-          <span class="max-w-24 truncate font-medium">{user.name}</span>
+          <button
+            onclick={() => openSettings('akun')}
+            class="max-w-24 truncate font-medium cursor-pointer"
+          >{user.name}</button>
           <button
             onclick={logout}
             class="p-1 rounded cursor-pointer hover:text-rose-500"
@@ -602,16 +683,20 @@
         onnodeclick={({ node }) => (selectedId = node.id)}
         onpaneclick={() => (selectedId = null)}
       >
-        <Background gap={22} size={1} patternColor={isDark ? '#23232a' : '#d4d4d8'} />
+        {#if showGrid}
+          <Background gap={22} size={1} patternColor={isDark ? '#23232a' : '#d4d4d8'} />
+        {/if}
         <Controls />
-        <MiniMap
-          pannable
-          zoomable
-          nodeColor={miniNodeColor}
-          nodeStrokeColor={miniNodeColor}
-          nodeBorderRadius={4}
-          nodeStrokeWidth={2}
-        />
+        {#if showMiniMap}
+          <MiniMap
+            pannable
+            zoomable
+            nodeColor={miniNodeColor}
+            nodeStrokeColor={miniNodeColor}
+            nodeBorderRadius={4}
+            nodeStrokeWidth={2}
+          />
+        {/if}
       </SvelteFlow>
     </main>
 
@@ -1026,6 +1111,243 @@
             {authMode === 'login' ? 'Masuk' : 'Daftar dengan NoctFlow'}
           </button>
         </form>
+      </div>
+    </div>
+  {/if}
+
+  {#if settingsOpen}
+    <div
+      class="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center z-50 p-4"
+      onclick={() => (settingsOpen = false)}
+      onkeydown={(e) => e.key === 'Escape' && (settingsOpen = false)}
+      role="dialog"
+      tabindex="-1"
+    >
+      <div
+        class="noct-pop w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col sm:flex-row min-h-[420px] max-h-[85vh]"
+        style="background: color-mix(in srgb, var(--surface) 95%, transparent); border-color: var(--border);"
+        onclick={(e) => e.stopPropagation()}
+        onkeydown={() => {}}
+        role="document"
+      >
+        <div
+          class="w-full sm:w-48 border-b sm:border-b-0 sm:border-r p-3 flex sm:flex-col gap-1 overflow-x-auto shrink-0"
+          style="background: var(--surface-alt); border-color: var(--border);"
+        >
+          <div class="hidden sm:block text-[10px] font-semibold uppercase tracking-widest px-2.5 py-2" style="color: var(--text-dim);">
+            Pengaturan
+          </div>
+          {#each [
+            { id: 'akun', label: 'Akun', icon: User },
+            { id: 'tampilan', label: 'Tampilan', icon: Palette },
+            { id: 'backend', label: 'Backend', icon: Server },
+            { id: 'data', label: 'Data', icon: Database }
+          ] as tab}
+            {@const Icon = tab.icon}
+            <button
+              onclick={() => (settingsTab = tab.id)}
+              class="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer shrink-0"
+              style="background: {settingsTab === tab.id ? 'var(--surface-hover)' : 'transparent'}; color: {settingsTab === tab.id ? 'var(--text)' : 'var(--text-muted)'};"
+            >
+              <Icon size={14} /> {tab.label}
+            </button>
+          {/each}
+        </div>
+
+        <div class="flex-1 p-5 sm:p-6 flex flex-col gap-5 overflow-y-auto relative">
+          <button
+            onclick={() => (settingsOpen = false)}
+            class="absolute right-4 top-4 p-1.5 rounded-lg cursor-pointer hover:bg-white/5"
+            style="color: var(--text-muted);"
+            aria-label="Tutup"
+          >
+            <X size={16} />
+          </button>
+
+          {#if settingsTab === 'akun'}
+            <div>
+              <div class="text-sm font-semibold">Akun</div>
+              <div class="text-xs mt-0.5" style="color: var(--text-muted);">Kelola profil dan sesi masuk NoctFlow.</div>
+            </div>
+
+            {#if user}
+              <div class="flex flex-col gap-4">
+                <div class="flex items-center gap-3 p-3.5 rounded-xl border" style="background: var(--surface-alt); border-color: var(--border);">
+                  <div class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold border" style="background: var(--accent); color: var(--accent-text); border-color: var(--border-strong);">
+                    {user.name.slice(0, 1).toUpperCase()}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold truncate">{user.name}</div>
+                    <div class="text-[11px] truncate" style="color: var(--text-muted);">{user.email}</div>
+                  </div>
+                  <span class="ml-auto text-[10px] px-2 py-0.5 rounded-full border" style="background: var(--surface); border-color: var(--border); color: var(--text-muted);">
+                    {user.provider}
+                  </span>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <span class="text-[11px] font-medium" style="color: var(--text-muted);">Nama Tampilan</span>
+                  <div class="flex gap-2">
+                    <input
+                      bind:value={editName}
+                      class="flex-1 rounded-xl px-3 py-2 text-xs border outline-none focus:border-zinc-500"
+                      style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                    />
+                    <button
+                      onclick={saveProfile}
+                      class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                      style="background: var(--accent); color: var(--accent-text);"
+                    >
+                      Simpan
+                    </button>
+                  </div>
+                </div>
+
+                <div class="pt-3 border-t flex items-center justify-between" style="border-color: var(--border);">
+                  <div class="text-xs" style="color: var(--text-muted);">Keluar dari sesi saat ini</div>
+                  <button
+                    onclick={() => { logout(); settingsOpen = false; }}
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs cursor-pointer hover:text-rose-500 hover:border-rose-500"
+                    style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                  >
+                    <LogOut size={13} /> Keluar
+                  </button>
+                </div>
+              </div>
+            {:else}
+              <div class="p-4 rounded-xl border flex flex-col gap-3 items-start" style="background: var(--surface-alt); border-color: var(--border);">
+                <div class="text-xs" style="color: var(--text-muted);">Kamu belum masuk ke akun NoctFlow.</div>
+                <button
+                  onclick={() => { settingsOpen = false; authOpen = true; }}
+                  class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                  style="background: var(--accent); color: var(--accent-text);"
+                >
+                  Masuk / Daftar
+                </button>
+              </div>
+            {/if}
+          {/if}
+
+          {#if settingsTab === 'tampilan'}
+            <div>
+              <div class="text-sm font-semibold">Tampilan</div>
+              <div class="text-xs mt-0.5" style="color: var(--text-muted);">Atur tema dan elemen visual kanvas.</div>
+            </div>
+
+            <div class="flex flex-col gap-2.5 text-xs">
+              <div class="flex items-center justify-between p-3.5 rounded-xl border" style="background: var(--surface-alt); border-color: var(--border);">
+                <div>
+                  <div class="font-medium">Tema Warna</div>
+                  <div class="text-[11px]" style="color: var(--text-muted);">Mode saat ini: {isDark ? 'Gelap' : 'Terang'}</div>
+                </div>
+                <button
+                  onclick={toggleTheme}
+                  class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border cursor-pointer"
+                  style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                >
+                  {#if isDark}<Sun size={13} /> Terang{:else}<Moon size={13} /> Gelap{/if}
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between p-3.5 rounded-xl border" style="background: var(--surface-alt); border-color: var(--border);">
+                <div>
+                  <div class="font-medium">Grid Titik Kanvas</div>
+                  <div class="text-[11px]" style="color: var(--text-muted);">Tampilkan pola titik latar belakang</div>
+                </div>
+                <button
+                  onclick={toggleGrid}
+                  class="px-3 py-1.5 rounded-lg border cursor-pointer font-medium"
+                  style="background: {showGrid ? 'var(--accent)' : 'var(--surface)'}; color: {showGrid ? 'var(--accent-text)' : 'var(--text-muted)'}; border-color: var(--border);"
+                >
+                  {showGrid ? 'Aktif' : 'Mati'}
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between p-3.5 rounded-xl border" style="background: var(--surface-alt); border-color: var(--border);">
+                <div>
+                  <div class="font-medium">MiniMap</div>
+                  <div class="text-[11px]" style="color: var(--text-muted);">Tampilkan peta kecil di pojok kanan bawah</div>
+                </div>
+                <button
+                  onclick={toggleMiniMap}
+                  class="px-3 py-1.5 rounded-lg border cursor-pointer font-medium"
+                  style="background: {showMiniMap ? 'var(--accent)' : 'var(--surface)'}; color: {showMiniMap ? 'var(--accent-text)' : 'var(--text-muted)'}; border-color: var(--border);"
+                >
+                  {showMiniMap ? 'Aktif' : 'Mati'}
+                </button>
+              </div>
+            </div>
+          {/if}
+
+          {#if settingsTab === 'backend'}
+            <div>
+              <div class="text-sm font-semibold">Backend API</div>
+              <div class="text-xs mt-0.5" style="color: var(--text-muted);">Alamat server Rust/Axum untuk menyimpan dan menjalankan workflow.</div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <div class="flex flex-col gap-1.5">
+                <span class="text-[11px] font-medium" style="color: var(--text-muted);">Base URL</span>
+                <input
+                  bind:value={apiInput}
+                  placeholder="http://localhost:3000"
+                  class="rounded-xl px-3 py-2 text-xs font-mono border outline-none focus:border-zinc-500"
+                  style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                />
+              </div>
+
+              <div class="flex items-center gap-3">
+                <button
+                  onclick={saveApiUrl}
+                  class="px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                  style="background: var(--accent); color: var(--accent-text);"
+                >
+                  Simpan & Tes Koneksi
+                </button>
+                {#if pingStatus}
+                  <span class="text-xs" style="color: {pingStatus === 'Terhubung' ? '#22c55e' : 'var(--text-muted)'};">{pingStatus}</span>
+                {/if}
+              </div>
+            </div>
+          {/if}
+
+          {#if settingsTab === 'data'}
+            <div>
+              <div class="text-sm font-semibold">Data & Penyimpanan</div>
+              <div class="text-xs mt-0.5" style="color: var(--text-muted);">Backup workflow dari database atau reset preferensi lokal.</div>
+            </div>
+
+            <div class="flex flex-col gap-2.5 text-xs">
+              <div class="flex items-center justify-between p-3.5 rounded-xl border" style="background: var(--surface-alt); border-color: var(--border);">
+                <div>
+                  <div class="font-medium">Backup Semua Workflow</div>
+                  <div class="text-[11px]" style="color: var(--text-muted);">{workflows.length} workflow tersimpan di server</div>
+                </div>
+                <button
+                  onclick={exportAllWorkflows}
+                  class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border cursor-pointer"
+                  style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                >
+                  <Download size={13} /> Export
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between p-3.5 rounded-xl border" style="background: var(--surface-alt); border-color: var(--border);">
+                <div>
+                  <div class="font-medium">Reset Pengaturan Lokal</div>
+                  <div class="text-[11px]" style="color: var(--text-muted);">Kembalikan grid, MiniMap, dan API URL ke default</div>
+                </div>
+                <button
+                  onclick={resetLocalPrefs}
+                  class="px-3 py-1.5 rounded-lg border cursor-pointer hover:text-rose-500 hover:border-rose-500"
+                  style="background: var(--surface); border-color: var(--border); color: var(--text);"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+          {/if}
+        </div>
       </div>
     </div>
   {/if}
