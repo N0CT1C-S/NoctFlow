@@ -114,6 +114,31 @@ async fn create_workflow(
     Ok((StatusCode::CREATED, Json(wf)))
 }
 
+
+async fn update_workflow(
+    State(pool): State<SqlitePool>,
+    Path(id): Path<String>,
+    Json(payload): Json<CreateWorkflow>,
+) -> Result<Json<Workflow>, StatusCode> {
+    sqlx::query("UPDATE workflows SET name = ?, nodes_json = ?, edges_json = ? WHERE id = ?")
+        .bind(&payload.name)
+        .bind(&payload.nodes_json)
+        .bind(&payload.edges_json)
+        .bind(&id)
+        .execute(&pool)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let wf: Workflow = sqlx::query_as("SELECT id, name, nodes_json, edges_json, created_at FROM workflows WHERE id = ?")
+        .bind(&id)
+        .fetch_optional(&pool)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+
+    Ok(Json(wf))
+}
+
 async fn delete_workflow(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -186,7 +211,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/api/workflows", get(list_workflows).post(create_workflow))
-        .route("/api/workflows/:id", delete(delete_workflow))
+        .route("/api/workflows/:id", axum::routing::put(update_workflow).delete(delete_workflow))
         .route("/api/workflows/:id/run", post(execute_workflow))
         .route("/api/workflows/:id/executions", get(list_executions))
         .route("/webhook/:id", post(execute_workflow))
