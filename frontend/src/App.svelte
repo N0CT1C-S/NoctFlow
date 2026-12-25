@@ -5,7 +5,7 @@
   import NetBg from './NetBg.svelte';
   import {
     Play, Save, Plus, Terminal, Send, Zap, Trash2,
-    Copy, Check, GitBranch, Sun, Moon, RotateCcw,
+    Copy, Check, GitBranch, Clock, Braces, Sun, Moon, RotateCcw,
     ChevronDown, Download, FilePlus, User, LogOut, X,
     Mail, Lock, Eye, EyeOff, Settings, Server, Palette,
     Database, LayoutGrid, Workflow, Sparkles, History,
@@ -48,6 +48,8 @@
   let authReady = $state(false);
 
   let authTab = $state('login');
+  let wfCron = $state('');
+  let ghRepo = $state('');
   let authName = $state('');
   let authEmail = $state('');
   let authPassword = $state('');
@@ -117,7 +119,9 @@
     { type: 'trigger', label: 'Trigger', desc: 'Webhook masuk', color: '#f59e0b', icon: Zap },
     { type: 'http_request', label: 'HTTP Request', desc: 'API, WA, TG, GitHub', color: '#38bdf8', icon: Send },
     { type: 'shell', label: 'Shell', desc: 'Eksekusi perintah (30s)', color: '#22c55e', icon: Terminal },
-    { type: 'condition', label: 'Condition', desc: 'Cabang If / Else', color: '#a855f7', icon: GitBranch }
+    { type: 'condition', label: 'Condition', desc: 'Cabang If / Else', color: '#a855f7', icon: GitBranch },
+    { type: 'wait', label: 'Wait', desc: 'Tunda eksekusi (detik)', color: '#f97316', icon: Clock },
+    { type: 'set', label: 'Set', desc: 'Ubah / tambah JSON', color: '#14b8a6', icon: Braces }
   ];
 
   let filteredPalette = $derived(
@@ -132,6 +136,13 @@
 
   onMount(async () => {
     document.documentElement.setAttribute('data-theme', theme);
+    const params = new URLSearchParams(window.location.search);
+    const ghToken = params.get('gh_token');
+    if (ghToken) {
+      token = ghToken;
+      localStorage.setItem('noct-token', ghToken);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
     if (token) {
       await verifySession();
     }
@@ -277,6 +288,8 @@
     if (t === 'http_request') return '#38bdf8';
     if (t === 'shell') return '#22c55e';
     if (t === 'condition') return '#a855f7';
+    if (t === 'wait') return '#f97316';
+    if (t === 'set') return '#14b8a6';
     return '#71717a';
   }
 
@@ -312,11 +325,31 @@
     setTimeout(() => (copiedCurl = false), 1500);
   }
 
+  async function pushToGithub() {
+    if (!savedId) return showToast('Simpan workflow dulu');
+    const repo = (ghRepo || prompt('Repo GitHub (contoh: N0CT1C-S/noctflow-workflows)') || '').trim();
+    if (!repo) return;
+    ghRepo = repo;
+    try {
+      const res = await fetch(`${apiUrl}/api/workflows/${savedId}/push-github`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ repo })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || 'Gagal push ke GitHub');
+      showToast(`Tersimpan di ${data.repo}/${data.path}`);
+    } catch {
+      showToast('Gagal koneksi ke backend');
+    }
+  }
+
   function buildPayload(nameOverride) {
     return {
       name: (nameOverride || workflowName).trim() || 'Workflow Baru',
       active: wfActive ? 1 : 0,
       interval_secs: Number(wfInterval) || 0,
+      cron_expr: wfCron.trim(),
       nodes_json: JSON.stringify(
         nodes.map((n) => ({
           id: n.id,
@@ -924,6 +957,16 @@
               </div>
             {/if}
 
+            <a
+              href={`${apiUrl}/api/auth/github`}
+              class="mt-1 py-2.5 rounded-xl border text-center text-xs font-semibold flex items-center justify-center gap-2 hover:opacity-90"
+              style="background: var(--surface-alt); color: var(--text); border-color: var(--border);"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/>
+              </svg>
+              Masuk dengan GitHub
+            </a>
             <button
               type="submit"
               disabled={authLoading}
@@ -1041,6 +1084,26 @@
                 class="w-8 bg-transparent text-xs font-mono text-right outline-none"
                 style="color: var(--text);"
               />
+              <input
+                type="text"
+                bind:value={wfCron}
+                placeholder="cron"
+                title="Cron UTC (contoh: 0 9 * * 1-5)"
+                class="w-20 ml-1 pl-1.5 border-l bg-transparent text-[11px] font-mono outline-none"
+                style="color: var(--text); border-color: var(--border);"
+              />
+              <button
+                type="button"
+                onclick={pushToGithub}
+                title="Push workflow ke GitHub"
+                class="ml-1 pl-1.5 border-l flex items-center gap-1 text-[11px] cursor-pointer hover:opacity-80"
+                style="color: var(--text-muted); border-color: var(--border);"
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/>
+                </svg>
+                Sync
+              </button>
               <span class="ml-1 text-[11px] font-mono select-none" style="color: var(--text-muted);">s</span>
             </div>
           </div>
@@ -1275,6 +1338,35 @@
                   <input value={selectedNode.data.url} oninput={(e) => updateField('url', e.currentTarget.value)} placeholder="https://..." class="rounded-lg px-2.5 py-1.5 border" style="background: var(--surface-alt); border-color: var(--border);" />
                   <textarea rows="2" placeholder="Authorization: Bearer ..." class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);" oninput={(e) => updateField('headers', e.currentTarget.value)}>{selectedNode.data.headers ?? "{}"}</textarea>
                   <textarea value={selectedNode.data.body} oninput={(e) => updateField('body', e.currentTarget.value)} rows="2" placeholder={'Body (gunakan {{input}})'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);"></textarea>
+                {/if}
+
+                {#if selectedNode.data.nodeType === 'wait'}
+                  <label class="text-[10px]" style="color: var(--text-muted);">Tunda (detik, maks 60)</label>
+                  <input type="number" min="1" max="60" value={selectedNode.data.seconds ?? 1} oninput={(e) => updateField('seconds', Number(e.currentTarget.value) || 1)} class="rounded-lg px-2.5 py-1.5 border" style="background: var(--surface-alt); border-color: var(--border);" />
+                {/if}
+
+                {#if selectedNode.data.nodeType === 'set'}
+                  <label class="text-[10px]" style="color: var(--text-muted);">JSON Patch (dukung {'{{ $json.field }}'})</label>
+                  <textarea rows="4" value={selectedNode.data.json ?? '{}'} oninput={(e) => updateField('json', e.currentTarget.value)} placeholder={'{"status":"ok"}'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);"></textarea>
+                {/if}
+
+                {#if selectedNode.data.nodeType !== 'trigger'}
+                  <div class="pt-2 mt-1 border-t flex flex-col gap-1.5" style="border-color: var(--border);">
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <div>
+                        <label class="text-[10px] block mb-0.5" style="color: var(--text-muted);">Retry (0-5)</label>
+                        <input type="number" min="0" max="5" value={selectedNode.data.retries ?? 0} oninput={(e) => updateField('retries', Number(e.currentTarget.value) || 0)} class="w-full rounded-lg px-2 py-1 border text-xs" style="background: var(--surface-alt); border-color: var(--border);" />
+                      </div>
+                      <div>
+                        <label class="text-[10px] block mb-0.5" style="color: var(--text-muted);">Delay (ms)</label>
+                        <input type="number" min="100" max="10000" step="100" value={selectedNode.data.retry_delay_ms ?? 1000} oninput={(e) => updateField('retry_delay_ms', Number(e.currentTarget.value) || 1000)} class="w-full rounded-lg px-2 py-1 border text-xs" style="background: var(--surface-alt); border-color: var(--border);" />
+                      </div>
+                    </div>
+                    <label class="flex items-center gap-2 text-[11px] cursor-pointer" style="color: var(--text-muted);">
+                      <input type="checkbox" checked={!!selectedNode.data.continue_on_fail} onchange={(e) => updateField('continue_on_fail', e.currentTarget.checked)} />
+                      Continue on Fail
+                    </label>
+                  </div>
                 {/if}
 
                 {#if selectedNode.data.nodeType === 'condition'}
