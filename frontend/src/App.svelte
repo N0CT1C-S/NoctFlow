@@ -1004,7 +1004,7 @@
                     <option value="DELETE">DELETE</option>
                   </select>
                   <input value={selectedNode.data.url} oninput={(e) => updateField('url', e.currentTarget.value)} placeholder="https://..." class="rounded-lg px-2.5 py-1.5 border" style="background: var(--surface-alt); border-color: var(--border);" />
-                  <textarea rows="2" placeholder='{"Authorization":"Bearer ..."}' class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);" oninput={(e) => updateField('headers', e.currentTarget.value)}>{selectedNode.data.headers ?? "{}" }</textarea>
+                  <textarea rows="2" placeholder="Authorization: Bearer ..." class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);" oninput={(e) => updateField('headers', e.currentTarget.value)}>{selectedNode.data.headers ?? "{}"}</textarea>
                   <textarea value={selectedNode.data.body} oninput={(e) => updateField('body', e.currentTarget.value)} rows="2" placeholder="Body (gunakan {{input}})" class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);"></textarea>
                 {/if}
 
