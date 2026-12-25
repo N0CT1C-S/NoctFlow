@@ -1,3 +1,5 @@
+use aes_gcm::{aead::{Aead, KeyInit}, Aes256Gcm, Nonce};
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 mod engine;
 
 use axum::{
@@ -698,6 +700,20 @@ async fn list_credentials(
     Ok(Json(rows))
 }
 
+fn encrypt_secret(plain: &str) -> Result<String, (StatusCode, Json<Value>)> {
+    let raw_key = std::env::var("CREDENTIALS_KEY")
+        .unwrap_or_else(|_| "noctflow-dev-key-ganti-di-prod".to_string());
+    let key = Sha256::digest(raw_key.as_bytes());
+    let cipher = Aes256Gcm::new_from_slice(&key)
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Key enkripsi tidak valid" }))))?;
+    let nonce_id = Uuid::new_v4();
+    let nonce = Nonce::from_slice(&nonce_id.as_bytes()[..12]);
+    let ct = cipher
+        .encrypt(&nonce, plain.as_bytes())
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Gagal enkripsi secret" }))))?;
+    Ok(format!("{}:{}", STANDARD.encode(nonce), STANDARD.encode(ct)))
+}
+
 async fn create_credential(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -720,7 +736,7 @@ async fn create_credential(
     .bind(&user.id)
     .bind(&cred.name)
     .bind(&cred.service)
-    .bind(payload.secret.trim())
+    .bind(encrypt_secret(payload.secret.trim())?)
     .bind(&cred.created_at)
     .execute(&state.db)
     .await
