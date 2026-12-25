@@ -424,12 +424,16 @@
 
   function addNode(nodeType, label) {
     const id = String(Date.now());
+    const anchor = nodes.find((n) => n.id === selectedId) || nodes[nodes.length - 1];
+    const position = anchor
+      ? { x: anchor.position.x + 260, y: anchor.position.y }
+      : { x: 180, y: 140 };
     nodes = [
       ...nodes,
       {
         id,
         type: 'noct',
-        position: { x: 180 + (nodes.length % 4) * 50, y: 140 + (nodes.length % 4) * 55 },
+        position,
         data: { label, nodeType, url: '', method: 'GET', body: '', headers: '{}', command: '', operator: 'contains', value: '' }
       }
     ];
@@ -916,7 +920,7 @@
     </footer>
   </div>
 {:else}
-  <div class="flex flex-col h-screen overflow-hidden" style="background: var(--bg); color: var(--text);">
+  <div class="noct-ws-polish flex flex-col h-screen overflow-hidden" style="background: var(--bg); color: var(--text);">
     <header
       class="h-14 px-3 sm:px-4 border-b flex items-center justify-between gap-2 shrink-0"
       style="background: var(--surface); border-color: var(--border);"
