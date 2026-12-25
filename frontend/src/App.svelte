@@ -1,4 +1,5 @@
 <script>
+  import { onMount } from 'svelte';
   import { SvelteFlow, Background, Controls } from '@xyflow/svelte';
   import { Play, Save, Plus, Terminal, Globe, Zap, Trash2 } from 'lucide-svelte';
 
@@ -9,6 +10,7 @@
   let statusText = $state('Siap');
   let logs = $state([]);
   let selectedId = $state(null);
+  let workflows = $state([]);
 
   let nodes = $state.raw([
     {
@@ -22,6 +24,72 @@
   let edges = $state.raw([]);
 
   let selectedNode = $derived(nodes.find((n) => n.id === selectedId));
+
+  onMount(() => {
+    fetchWorkflows();
+  });
+
+  async function fetchWorkflows() {
+    const res = await fetch(`${API}/api/workflows`);
+    if (res.ok) workflows = await res.json();
+  }
+
+  function newWorkflow() {
+    savedId = null;
+    workflowName = 'Workflow Baru';
+    logs = [];
+    selectedId = null;
+    statusText = 'Siap';
+    nodes = [
+      {
+        id: '1',
+        type: 'default',
+        position: { x: 180, y: 120 },
+        data: { label: 'Trigger', nodeType: 'trigger', url: '', method: 'GET', body: '', command: '' }
+      }
+    ];
+    edges = [];
+  }
+
+  function openWorkflow(wf) {
+    savedId = wf.id;
+    workflowName = wf.name;
+    selectedId = null;
+    logs = [];
+    statusText = `Dibuka (${wf.id.slice(0, 8)})`;
+
+    const rawNodes = JSON.parse(wf.nodes_json || '[]');
+    nodes = rawNodes.map((n, i) => ({
+      id: n.id,
+      type: 'default',
+      position: n.position || { x: 180, y: 80 + i * 120 },
+      data: {
+        label: n.data?.label || n.type,
+        nodeType: n.data?.nodeType || n.type,
+        url: n.data?.url || '',
+        method: n.data?.method || 'GET',
+        body: n.data?.body || '',
+        command: n.data?.command || ''
+      }
+    }));
+
+    const rawEdges = JSON.parse(wf.edges_json || '[]');
+    edges = rawEdges.map((e, i) => ({
+      id: e.id || `e-${e.source}-${e.target}-${i}`,
+      source: e.source,
+      target: e.target
+    }));
+  }
+
+  async function deleteWorkflow(id, e) {
+    e.stopPropagation();
+    const res = await fetch(`${API}/api/workflows/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      if (savedId === id) newWorkflow();
+      await fetchWorkflows();
+      statusText = 'Terhapus';
+    }
+  }
 
   function addNode(nodeType, label) {
     const id = String(Date.now());
@@ -59,6 +127,7 @@
         nodes.map((n) => ({
           id: n.id,
           type: n.data.nodeType,
+          position: n.position,
           data: n.data
         }))
       ),
@@ -75,6 +144,7 @@
       const data = await res.json();
       savedId = data.id;
       statusText = `Tersimpan (${savedId.slice(0, 8)})`;
+      await fetchWorkflows();
     } else {
       statusText = 'Gagal simpan';
     }
@@ -131,26 +201,65 @@
   </header>
 
   <div class="flex flex-1 overflow-hidden">
-    <aside class="w-48 border-r border-neutral-800 p-3 flex flex-col gap-2 bg-[#0f0f0f]">
-      <div class="text-[11px] uppercase tracking-wider text-neutral-500 mb-1">Tambah Node</div>
-      <button
-        onclick={() => addNode('trigger', 'Trigger')}
-        class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
-      >
-        <Zap size={14} /> Trigger
-      </button>
-      <button
-        onclick={() => addNode('http_request', 'HTTP Request')}
-        class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
-      >
-        <Globe size={14} /> HTTP Request
-      </button>
-      <button
-        onclick={() => addNode('shell', 'Shell')}
-        class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
-      >
-        <Terminal size={14} /> Shell
-      </button>
+    <aside class="w-52 border-r border-neutral-800 p-3 flex flex-col gap-4 bg-[#0f0f0f] overflow-y-auto">
+      <div class="flex flex-col gap-2">
+        <div class="text-[11px] uppercase tracking-wider text-neutral-500">Tambah Node</div>
+        <button
+          onclick={() => addNode('trigger', 'Trigger')}
+          class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
+        >
+          <Zap size={14} /> Trigger
+        </button>
+        <button
+          onclick={() => addNode('http_request', 'HTTP Request')}
+          class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
+        >
+          <Globe size={14} /> HTTP Request
+        </button>
+        <button
+          onclick={() => addNode('shell', 'Shell')}
+          class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
+        >
+          <Terminal size={14} /> Shell
+        </button>
+      </div>
+
+      <div class="border-t border-neutral-800 pt-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] uppercase tracking-wider text-neutral-500">Tersimpan</span>
+          <button
+            onclick={newWorkflow}
+            class="flex items-center gap-1 text-[11px] text-neutral-400 hover:text-white cursor-pointer"
+          >
+            <Plus size={12} /> Baru
+          </button>
+        </div>
+
+        {#if workflows.length === 0}
+          <p class="text-xs text-neutral-600">Belum ada workflow.</p>
+        {:else}
+          <div class="flex flex-col gap-1.5">
+            {#each workflows as wf}
+              <div
+                role="button"
+                tabindex="0"
+                onclick={() => openWorkflow(wf)}
+                onkeydown={(e) => e.key === 'Enter' && openWorkflow(wf)}
+                class="flex items-center justify-between px-2.5 py-2 rounded border text-xs cursor-pointer transition-colors {savedId === wf.id ? 'border-white bg-neutral-900 text-white' : 'border-neutral-800 hover:border-neutral-600 text-neutral-300'}"
+              >
+                <span class="truncate pr-2">{wf.name}</span>
+                <button
+                  onclick={(e) => deleteWorkflow(wf.id, e)}
+                  class="text-neutral-500 hover:text-red-400 shrink-0 cursor-pointer"
+                  aria-label="Hapus workflow"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
     </aside>
 
     <main class="flex-1 relative">
