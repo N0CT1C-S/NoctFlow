@@ -31,12 +31,73 @@ pub struct NodeLog {
     pub output: String,
 }
 
-fn render_template(tpl: &str, ctx: &Value) -> String {
-    let as_str = match ctx {
+fn value_to_string(v: &Value) -> String {
+    match v {
         Value::String(s) => s.clone(),
+        Value::Null => String::new(),
         other => other.to_string(),
+    }
+}
+
+fn lookup_path<'a>(ctx: &'a Value, path: &str) -> Option<&'a Value> {
+    let mut cur = ctx;
+    for part in path.split('.') {
+        if part.is_empty() {
+            continue;
+        }
+        cur = match cur {
+            Value::Object(map) => map.get(part)?,
+            Value::Array(arr) => arr.get(part.parse::<usize>().ok()?)?,
+            _ => return None,
+        };
+    }
+    Some(cur)
+}
+
+fn render_template(tpl: &str, ctx: &Value) -> String {
+    let parsed_buf;
+    let effective = match ctx {
+        Value::String(raw) => {
+            if let Ok(v) = serde_json::from_str::<Value>(raw) {
+                parsed_buf = v;
+                &parsed_buf
+            } else {
+                ctx
+            }
+        }
+        _ => ctx,
     };
-    tpl.replace("{{input}}", &as_str)
+
+    let mut out = tpl.replace("{{input}}", &value_to_string(ctx));
+    let mut result = String::with_capacity(out.len());
+    let mut rest = out.as_str();
+
+    while let Some(start) = rest.find("{{") {
+        result.push_str(&rest[..start]);
+        let after_start = &rest[start + 2..];
+        if let Some(end) = after_start.find("}}") {
+            let expr = after_start[..end].trim();
+            if let Some(path) = expr.strip_prefix("$json.") {
+                if let Some(found) = lookup_path(effective, path.trim()) {
+                    result.push_str(&value_to_string(found));
+                }
+            } else if expr == "$json" {
+                result.push_str(&value_to_string(effective));
+            } else {
+                result.push_str("{{");
+                result.push_str(&after_start[..end]);
+                result.push_str("}}");
+            }
+            rest = &after_start[end + 2..];
+        } else {
+            result.push_str(&rest[start..]);
+            rest = "";
+            break;
+        }
+    }
+    result.push_str(rest);
+    out.clear();
+    result
 }
 
 fn eval_condition(op: &str, expected: &str, ctx: &Value) -> bool {
@@ -174,7 +235,8 @@ pub async fn run_workflow(nodes_json: &str, edges_json: &str, input: Value) -> (
                             let status = resp.status();
                             let text = resp.text().await.unwrap_or_default();
                             if status.is_success() {
-                                Ok(json!(text))
+                                let val = serde_json::from_str::<Value>(&text).unwrap_or_else(|_| json!(text));
+                                Ok(val)
                             } else {
                                 Err(format!("HTTP {}: {}", status.as_u16(), text))
                             }
