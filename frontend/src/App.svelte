@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { SvelteFlow, Background, Controls, MiniMap } from '@xyflow/svelte';
   import NoctNode from './NoctNode.svelte';
+  import NetBg from './NetBg.svelte';
   import {
     Play, Save, Plus, Terminal, Send, Zap, Trash2,
     Copy, Check, GitBranch, Sun, Moon, RotateCcw,
@@ -596,261 +597,296 @@
     Memuat sesi NoctFlow...
   </div>
 {:else if !user}
-  <div class="noct-auth-bg min-h-screen flex items-center justify-center p-4 sm:p-6" style="color: var(--text);">
-    <div
-      class="w-full max-w-[900px] grid grid-cols-1 md:grid-cols-2 rounded-2xl border overflow-hidden shadow-2xl"
-      style="background: var(--surface); border-color: var(--border);"
+  <div class="noct-auth-bg relative min-h-screen flex flex-col overflow-x-hidden" style="color: var(--text);">
+    <NetBg {isDark} />
+    <header
+      class="relative z-10 h-14 px-5 sm:px-8 border-b flex items-center justify-between shrink-0"
+      style="border-color: var(--border); background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(8px);"
     >
-      <div
-        class="hidden md:flex flex-col justify-between p-8 border-r"
-        style="background: var(--surface-alt); border-color: var(--border);"
-      >
-        <div class="flex items-center gap-3">
-          <div
-            class="w-9 h-9 rounded-xl flex items-center justify-center border"
-            style="background: var(--accent); color: var(--accent-text); border-color: var(--border-strong);"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path d="M5 17V7l7 10V7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle cx="18.5" cy="7.5" r="2.2" fill="currentColor"/>
-              <path d="M18.5 10v7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-            </svg>
-          </div>
-          <div>
-            <div class="text-sm font-semibold tracking-tight">NoctFlow</div>
-            <div class="text-[11px]" style="color: var(--text-muted);">Workflow Automation Workspace</div>
-          </div>
+      <div class="flex items-center gap-2.5">
+        <div
+          class="w-7 h-7 rounded-lg flex items-center justify-center border"
+          style="background: var(--accent); color: var(--accent-text); border-color: var(--border-strong);"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+            <path d="M5 17V7l7 10V7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="18.5" cy="7.5" r="2.2" fill="currentColor"/>
+            <path d="M18.5 10v7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
         </div>
-
-        <div class="flex flex-col gap-4 my-8">
-          <h2 class="text-2xl font-semibold tracking-tight leading-snug">
-            Otomasi alur kerja lokal yang cepat dan terkontrol.
-          </h2>
-          <p class="text-xs leading-relaxed" style="color: var(--text-muted);">
-            Rangkai Trigger webhook, HTTP Request, Shell command, dan logika If/Else dalam satu kanvas minimalis.
-          </p>
-
-          <div class="flex flex-col gap-2.5 pt-2 text-xs" style="color: var(--text-muted);">
-            <div class="flex items-center gap-2.5">
-              <Zap size={14} style="color: #f59e0b;" />
-              <span>Webhook trigger siap pakai dari eksternal</span>
-            </div>
-            <div class="flex items-center gap-2.5">
-              <GitBranch size={14} style="color: #a855f7;" />
-              <span>Percabangan Condition berbasis output node</span>
-            </div>
-            <div class="flex items-center gap-2.5">
-              <ShieldCheck size={14} style="color: #22c55e;" />
-              <span>Autentikasi dan penyimpanan terisolasi di SQLite</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="text-[11px] font-mono" style="color: var(--text-dim);">
-          Rust Axum Engine • Svelte Workspace
-        </div>
+        <span class="font-semibold text-sm tracking-tight">NoctFlow</span>
       </div>
 
-      <div class="p-7 sm:p-8 flex flex-col justify-center gap-5">
-        <div class="flex items-center justify-between md:hidden mb-1">
-          <div class="flex items-center gap-2.5">
-            <div
-              class="w-8 h-8 rounded-lg flex items-center justify-center border"
-              style="background: var(--accent); color: var(--accent-text); border-color: var(--border-strong);"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path d="M5 17V7l7 10V7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-                <circle cx="18.5" cy="7.5" r="2.2" fill="currentColor"/>
-                <path d="M18.5 10v7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-              </svg>
-            </div>
-            <span class="font-semibold text-sm">NoctFlow</span>
-          </div>
-          <button
-            type="button"
-            onclick={toggleTheme}
-            class="p-2 rounded-lg border cursor-pointer"
-            style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
-            aria-label="Tema"
-          >
-            {#if isDark}<Sun size={14} />{:else}<Moon size={14} />{/if}
-          </button>
-        </div>
+      <button
+        type="button"
+        onclick={toggleTheme}
+        class="p-2 rounded-lg border cursor-pointer"
+        style="background: var(--surface); border-color: var(--border); color: var(--text);"
+        aria-label="Ganti tema"
+      >
+        {#if isDark}<Sun size={14} />{:else}<Moon size={14} />{/if}
+      </button>
+    </header>
 
-        <div class="flex items-start justify-between gap-2">
+    <main class="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-8">
+      <div class="noct-auth-panel w-full max-w-[1000px] rounded-2xl border overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-2xl">
+        <section
+          class="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-between gap-7 lg:border-r"
+          style="border-color: var(--border);"
+        >
+          <div class="flex flex-col gap-3.5">
+            <div
+              class="self-start inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono uppercase tracking-wider"
+              style="background: var(--surface-alt); border-color: var(--border); color: var(--text-muted);"
+            >
+              <Workflow size={12} /> Otomasi Tanpa Ribet
+            </div>
+            <h1 class="text-2xl sm:text-[32px] font-semibold tracking-tight leading-[1.18]">
+              Rangkai alur sekali, biarkan sistem yang bekerja.
+            </h1>
+            <p class="text-xs sm:text-sm leading-relaxed max-w-lg" style="color: var(--text-muted);">
+              Dari webhook masuk, panggilan API, perintah shell berbatas waktu, hingga logika cabang — semua berjalan rapi di mesin sendiri tanpa bergantung cloud.
+            </p>
+          </div>
+
+          <div class="noct-auth-soft rounded-xl border p-4 sm:p-5 flex flex-col gap-3.5">
+            <div class="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider" style="color: var(--text-dim);">
+              <span>Contoh Alur</span>
+              <span>3 Langkah</span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <div class="flex-1 min-w-0 rounded-xl border p-3 flex flex-col gap-1" style="background: var(--surface); border-color: var(--border);">
+                <span class="inline-flex items-center gap-1.5 text-xs font-medium">
+                  <Zap size={13} style="color: #f59e0b;" /> Trigger
+                </span>
+                <span class="text-[10px] font-mono truncate" style="color: var(--text-dim);">Terima event webhook</span>
+              </div>
+
+              <div class="hidden sm:block w-4 h-px shrink-0" style="background: var(--border-strong);"></div>
+
+              <div class="flex-1 min-w-0 rounded-xl border p-3 flex flex-col gap-1" style="background: var(--surface); border-color: var(--border);">
+                <span class="inline-flex items-center gap-1.5 text-xs font-medium">
+                  <Terminal size={13} style="color: #22c55e;" /> Eksekusi
+                </span>
+                <span class="text-[10px] font-mono truncate" style="color: var(--text-dim);">HTTP atau shell 30s</span>
+              </div>
+
+              <div class="hidden sm:block w-4 h-px shrink-0" style="background: var(--border-strong);"></div>
+
+              <div class="flex-1 min-w-0 rounded-xl border p-3 flex flex-col gap-1" style="background: var(--surface); border-color: var(--border);">
+                <span class="inline-flex items-center gap-1.5 text-xs font-medium">
+                  <GitBranch size={13} style="color: #a855f7;" /> Percabangan
+                </span>
+                <span class="text-[10px] font-mono truncate" style="color: var(--text-dim);">Keputusan true / false</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="noct-auth-soft rounded-xl border p-3 flex flex-col gap-1">
+              <Server size={14} style="color: var(--text-muted);" />
+              <div class="font-medium mt-0.5">Cepat &amp; Lokal</div>
+              <div class="text-[10px]" style="color: var(--text-dim);">Ditenagai Rust Axum</div>
+            </div>
+            <div class="noct-auth-soft rounded-xl border p-3 flex flex-col gap-1">
+              <Database size={14} style="color: var(--text-muted);" />
+              <div class="font-medium mt-0.5">Data Utuh</div>
+              <div class="text-[10px]" style="color: var(--text-dim);">Tersimpan di SQLite</div>
+            </div>
+            <div class="noct-auth-soft rounded-xl border p-3 flex flex-col gap-1">
+              <ShieldCheck size={14} style="color: var(--text-muted);" />
+              <div class="font-medium mt-0.5">Akun Terpisah</div>
+              <div class="text-[10px]" style="color: var(--text-dim);">Sesi token per user</div>
+            </div>
+          </div>
+        </section>
+
+        <section
+          class="lg:col-span-5 p-6 sm:p-10 flex flex-col justify-center gap-5"
+          style="background: color-mix(in srgb, var(--surface-alt) 50%, var(--surface));"
+        >
           <div>
-            <h1 class="text-lg font-semibold tracking-tight">
+            <h2 class="text-lg font-semibold tracking-tight">
               {#if authTab === 'login'}
-                Masuk ke akun
+                Selamat datang kembali
               {:else if authTab === 'register'}
-                Buat akun baru
+                Mulai ruang kerjamu
               {:else if authTab === 'forgot'}
                 Lupa password
               {:else}
-                Reset password
+                Atur ulang password
               {/if}
-            </h1>
-            <p class="text-xs mt-1" style="color: var(--text-muted);">
+            </h2>
+            <p class="text-xs mt-1 leading-relaxed" style="color: var(--text-muted);">
               {#if authTab === 'login'}
-                Belum punya akun? Pilih tab Daftar untuk memulai.
+                Lanjutkan workflow dan pantau riwayat eksekusi terakhir.
               {:else if authTab === 'register'}
-                Akun langsung tersimpan di database lokal.
+                Buat akun lokal dalam hitungan detik untuk mulai merangkai node.
               {:else if authTab === 'forgot'}
-                Masukkan email terdaftar untuk membuat token reset.
+                Masukkan email terdaftar untuk mendapatkan token reset.
               {:else}
-                Masukkan token reset dan password baru kamu.
+                Isi token reset dan tentukan password baru kamu.
               {/if}
             </p>
           </div>
-          <button
-            type="button"
-            onclick={toggleTheme}
-            class="hidden md:flex p-2 rounded-lg border cursor-pointer shrink-0"
-            style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
-            aria-label="Tema"
+
+          <div
+            class="grid grid-cols-2 gap-1 p-1 rounded-xl border text-xs"
+            style="background: var(--bg); border-color: var(--border);"
           >
-            {#if isDark}<Sun size={14} />{:else}<Moon size={14} />{/if}
-          </button>
-        </div>
-
-        <div
-          class="grid grid-cols-2 gap-1 p-1 rounded-xl border text-xs"
-          style="background: var(--surface-alt); border-color: var(--border);"
-        >
-          <button
-            type="button"
-            onclick={() => { authTab = 'login'; authError = ''; authInfo = ''; }}
-            class="py-1.5 rounded-lg cursor-pointer font-medium"
-            style="background: {authTab === 'login' ? 'var(--surface)' : 'transparent'}; color: {authTab === 'login' ? 'var(--text)' : 'var(--text-muted)'};"
-          >
-            Masuk
-          </button>
-          <button
-            type="button"
-            onclick={() => { authTab = 'register'; authError = ''; authInfo = ''; }}
-            class="py-1.5 rounded-lg cursor-pointer font-medium"
-            style="background: {authTab === 'register' ? 'var(--surface)' : 'transparent'}; color: {authTab === 'register' ? 'var(--text)' : 'var(--text-muted)'};"
-          >
-            Daftar
-          </button>
-        </div>
-
-        <form onsubmit={handleAuthSubmit} class="flex flex-col gap-3 text-xs">
-          {#if authTab === 'register'}
-            <div class="relative">
-              <User size={14} class="absolute left-3.5 top-3" style="color: var(--text-dim);" />
-              <input
-                bind:value={authName}
-                placeholder="Nama lengkap"
-                required
-                class="w-full rounded-xl pl-9 pr-3 py-2.5 border outline-none focus:border-zinc-500"
-                style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
-              />
-            </div>
-          {/if}
-
-          {#if authTab === 'login' || authTab === 'register' || authTab === 'forgot'}
-            <div class="relative">
-              <Mail size={14} class="absolute left-3.5 top-3" style="color: var(--text-dim);" />
-              <input
-                type="email"
-                bind:value={authEmail}
-                placeholder="email@domain.com"
-                required
-                class="w-full rounded-xl pl-9 pr-3 py-2.5 border outline-none focus:border-zinc-500"
-                style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
-              />
-            </div>
-          {/if}
-
-          {#if authTab === 'login' || authTab === 'register'}
-            <div class="relative">
-              <Lock size={14} class="absolute left-3.5 top-3" style="color: var(--text-dim);" />
-              <input
-                type={showPass ? 'text' : 'password'}
-                bind:value={authPassword}
-                placeholder="Password (min. 6 karakter)"
-                required
-                class="w-full rounded-xl pl-9 pr-9 py-2.5 border outline-none focus:border-zinc-500"
-                style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
-              />
-              <button
-                type="button"
-                onclick={() => (showPass = !showPass)}
-                class="absolute right-3 top-2.5 cursor-pointer"
-                style="color: var(--text-dim);"
-                aria-label="Toggle password"
-              >
-                {#if showPass}<EyeOff size={14} />{:else}<Eye size={14} />{/if}
-              </button>
-            </div>
-          {/if}
-
-          {#if authTab === 'reset'}
-            <input
-              bind:value={resetTokenInput}
-              placeholder="Token reset password"
-              required
-              class="w-full rounded-xl px-3 py-2.5 border font-mono outline-none focus:border-zinc-500"
-              style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
-            />
-            <input
-              type="password"
-              bind:value={newPasswordInput}
-              placeholder="Password baru (min. 6 karakter)"
-              required
-              class="w-full rounded-xl px-3 py-2.5 border outline-none focus:border-zinc-500"
-              style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
-            />
-          {/if}
-
-          {#if authError}
-            <div class="flex items-center gap-1.5 px-3 py-2 rounded-lg border text-rose-400 text-[11px]" style="background: rgba(244,63,94,0.08); border-color: rgba(244,63,94,0.25);">
-              <AlertCircle size={13} class="shrink-0" /> <span>{authError}</span>
-            </div>
-          {/if}
-          {#if authInfo}
-            <div class="p-2.5 rounded-lg border text-[11px] font-mono break-all" style="background: var(--surface-alt); border-color: var(--border);">
-              {authInfo}
-            </div>
-          {/if}
-
-          <button
-            type="submit"
-            disabled={authLoading}
-            class="mt-1 py-2.5 rounded-xl font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50"
-            style="background: var(--accent); color: var(--accent-text);"
-          >
-            {#if authLoading}
-              Memproses...
-            {:else if authTab === 'login'}
+            <button
+              type="button"
+              onclick={() => { authTab = 'login'; authError = ''; authInfo = ''; }}
+              class="py-1.5 rounded-lg cursor-pointer font-medium"
+              style="background: {authTab === 'login' ? 'var(--surface)' : 'transparent'}; color: {authTab === 'login' ? 'var(--text)' : 'var(--text-muted)'};"
+            >
               Masuk
-            {:else if authTab === 'register'}
-              Buat Akun
-            {:else if authTab === 'forgot'}
-              Kirim Token Reset
-            {:else}
-              Simpan Password Baru
-            {/if}
-          </button>
-        </form>
+            </button>
+            <button
+              type="button"
+              onclick={() => { authTab = 'register'; authError = ''; authInfo = ''; }}
+              class="py-1.5 rounded-lg cursor-pointer font-medium"
+              style="background: {authTab === 'register' ? 'var(--surface)' : 'transparent'}; color: {authTab === 'register' ? 'var(--text)' : 'var(--text-muted)'};"
+            >
+              Daftar
+            </button>
+          </div>
 
-        <div class="flex items-center justify-between text-[11px] pt-1" style="color: var(--text-muted);">
-          {#if authTab === 'login'}
-            <button type="button" onclick={() => { authTab = 'forgot'; authError = ''; }} class="hover:underline cursor-pointer">
-              Lupa password?
+          <form onsubmit={handleAuthSubmit} class="flex flex-col gap-3.5 text-xs">
+            {#if authTab === 'register'}
+              <div class="flex flex-col gap-1.5">
+                <span class="text-[11px] font-medium" style="color: var(--text-muted);">Nama lengkap</span>
+                <div class="relative">
+                  <User size={14} class="absolute left-3.5 top-3" style="color: var(--text-dim);" />
+                  <input
+                    bind:value={authName}
+                    placeholder="Nama kamu"
+                    required
+                    class="w-full rounded-xl pl-9 pr-3 py-2.5 border outline-none"
+                    style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                  />
+                </div>
+              </div>
+            {/if}
+
+            {#if authTab === 'login' || authTab === 'register' || authTab === 'forgot'}
+              <div class="flex flex-col gap-1.5">
+                <span class="text-[11px] font-medium" style="color: var(--text-muted);">Email</span>
+                <div class="relative">
+                  <Mail size={14} class="absolute left-3.5 top-3" style="color: var(--text-dim);" />
+                  <input
+                    type="email"
+                    bind:value={authEmail}
+                    placeholder="nama@email.com"
+                    required
+                    class="w-full rounded-xl pl-9 pr-3 py-2.5 border outline-none"
+                    style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                  />
+                </div>
+              </div>
+            {/if}
+
+            {#if authTab === 'login' || authTab === 'register'}
+              <div class="flex flex-col gap-1.5">
+                <span class="text-[11px] font-medium" style="color: var(--text-muted);">Password</span>
+                <div class="relative">
+                  <Lock size={14} class="absolute left-3.5 top-3" style="color: var(--text-dim);" />
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    bind:value={authPassword}
+                    placeholder="Minimal 6 karakter"
+                    required
+                    class="w-full rounded-xl pl-9 pr-9 py-2.5 border outline-none"
+                    style="background: var(--bg); border-color: var(--border); color: var(--text);"
+                  />
+                  <button
+                    type="button"
+                    onclick={() => (showPass = !showPass)}
+                    class="absolute right-3 top-2.5 cursor-pointer"
+                    style="color: var(--text-dim);"
+                    aria-label="Toggle password"
+                  >
+                    {#if showPass}<EyeOff size={14} />{:else}<Eye size={14} />{/if}
+                  </button>
+                </div>
+              </div>
+            {/if}
+
+            {#if authTab === 'reset'}
+              <input
+                bind:value={resetTokenInput}
+                placeholder="Token reset password"
+                required
+                class="w-full rounded-xl px-3 py-2.5 border font-mono outline-none"
+                style="background: var(--bg); border-color: var(--border); color: var(--text);"
+              />
+              <input
+                type="password"
+                bind:value={newPasswordInput}
+                placeholder="Password baru (min. 6 karakter)"
+                required
+                class="w-full rounded-xl px-3 py-2.5 border outline-none"
+                style="background: var(--bg); border-color: var(--border); color: var(--text);"
+              />
+            {/if}
+
+            {#if authError}
+              <div
+                class="flex items-center gap-2 px-3 py-2 rounded-lg border text-rose-400 text-[11px]"
+                style="background: rgba(244,63,94,0.08); border-color: rgba(244,63,94,0.25);"
+              >
+                <AlertCircle size={13} class="shrink-0" /> <span>{authError}</span>
+              </div>
+            {/if}
+
+            {#if authInfo}
+              <div class="p-2.5 rounded-lg border text-[11px] font-mono break-all" style="background: var(--bg); border-color: var(--border);">
+                {authInfo}
+              </div>
+            {/if}
+
+            <button
+              type="submit"
+              disabled={authLoading}
+              class="mt-1 py-2.5 rounded-xl font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50"
+              style="background: var(--accent); color: var(--accent-text);"
+            >
+              {#if authLoading}
+                Memproses...
+              {:else if authTab === 'login'}
+                Masuk ke Workspace
+              {:else if authTab === 'register'}
+                Buat Akun
+              {:else if authTab === 'forgot'}
+                Kirim Token Reset
+              {:else}
+                Simpan Password Baru
+              {/if}
             </button>
-            <button type="button" onclick={() => { authTab = 'reset'; authError = ''; }} class="hover:underline cursor-pointer">
-              Punya token reset?
-            </button>
-          {:else}
-            <button type="button" onclick={() => { authTab = 'login'; authError = ''; }} class="hover:underline cursor-pointer">
-              Kembali ke masuk
-            </button>
-          {/if}
-        </div>
+          </form>
+
+          <div class="flex items-center justify-between text-[11px] pt-2 border-t" style="color: var(--text-muted); border-color: var(--border);">
+            {#if authTab === 'login'}
+              <button type="button" onclick={() => { authTab = 'forgot'; authError = ''; }} class="hover:underline cursor-pointer">
+                Lupa password?
+              </button>
+              <button type="button" onclick={() => { authTab = 'reset'; authError = ''; }} class="hover:underline cursor-pointer">
+                Punya token reset?
+              </button>
+            {:else}
+              <button type="button" onclick={() => { authTab = 'login'; authError = ''; }} class="hover:underline cursor-pointer">
+                Kembali ke masuk
+              </button>
+            {/if}
+          </div>
+        </section>
       </div>
-    </div>
+    </main>
+
+    <footer class="relative z-10 py-3 px-6 text-center text-[11px]" style="color: var(--text-dim);">
+      Dibangun untuk alur kerja yang tenang, cepat, dan sepenuhnya dalam kendalimu.
+    </footer>
   </div>
 {:else}
   <div class="flex flex-col h-screen overflow-hidden" style="background: var(--bg); color: var(--text);">
