@@ -1,0 +1,254 @@
+<script>
+  import { SvelteFlow, Background, Controls } from '@xyflow/svelte';
+  import { Play, Save, Plus, Terminal, Globe, Zap, Trash2 } from 'lucide-svelte';
+
+  const API = 'http://localhost:3000';
+
+  let workflowName = $state('Workflow Baru');
+  let savedId = $state(null);
+  let statusText = $state('Siap');
+  let logs = $state([]);
+  let selectedId = $state(null);
+
+  let nodes = $state.raw([
+    {
+      id: '1',
+      type: 'default',
+      position: { x: 180, y: 120 },
+      data: { label: 'Trigger', nodeType: 'trigger', url: '', method: 'GET', body: '', command: '' }
+    }
+  ]);
+
+  let edges = $state.raw([]);
+
+  let selectedNode = $derived(nodes.find((n) => n.id === selectedId));
+
+  function addNode(nodeType, label) {
+    const id = String(Date.now());
+    nodes = [
+      ...nodes,
+      {
+        id,
+        type: 'default',
+        position: { x: 180 + nodes.length * 40, y: 160 + nodes.length * 40 },
+        data: { label, nodeType, url: '', method: 'GET', body: '', command: '' }
+      }
+    ];
+    selectedId = id;
+  }
+
+  function updateField(field, value) {
+    if (!selectedId) return;
+    nodes = nodes.map((n) =>
+      n.id === selectedId ? { ...n, data: { ...n.data, [field]: value } } : n
+    );
+  }
+
+  function deleteSelected() {
+    if (!selectedId) return;
+    nodes = nodes.filter((n) => n.id !== selectedId);
+    edges = edges.filter((e) => e.source !== selectedId && e.target !== selectedId);
+    selectedId = null;
+  }
+
+  async function saveWorkflow() {
+    statusText = 'Menyimpan...';
+    const payload = {
+      name: workflowName,
+      nodes_json: JSON.stringify(
+        nodes.map((n) => ({
+          id: n.id,
+          type: n.data.nodeType,
+          data: n.data
+        }))
+      ),
+      edges_json: JSON.stringify(edges.map((e) => ({ source: e.source, target: e.target })))
+    };
+
+    const res = await fetch(`${API}/api/workflows`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      savedId = data.id;
+      statusText = `Tersimpan (${savedId.slice(0, 8)})`;
+    } else {
+      statusText = 'Gagal simpan';
+    }
+  }
+
+  async function runWorkflow() {
+    if (!savedId) await saveWorkflow();
+    if (!savedId) return;
+
+    statusText = 'Menjalankan...';
+    logs = [];
+
+    const res = await fetch(`${API}/api/workflows/${savedId}/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+
+    if (res.ok) {
+      const exec = await res.json();
+      statusText = exec.status === 'success' ? 'Selesai' : 'Gagal';
+      logs = JSON.parse(exec.logs_json || '[]');
+    } else {
+      statusText = 'Error server';
+    }
+  }
+</script>
+
+<div class="flex flex-col h-screen bg-[#0a0a0a] text-neutral-200">
+  <header class="h-12 px-4 border-b border-neutral-800 flex items-center justify-between bg-[#0f0f0f]">
+    <div class="flex items-center gap-3">
+      <span class="font-semibold tracking-tight text-white">NoctFlow</span>
+      <input
+        bind:value={workflowName}
+        class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1 text-xs text-neutral-200 outline-none focus:border-neutral-600"
+      />
+      <span class="text-xs text-neutral-500">{statusText}</span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button
+        onclick={saveWorkflow}
+        class="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-neutral-700 rounded hover:bg-neutral-800 cursor-pointer"
+      >
+        <Save size={14} /> Simpan
+      </button>
+      <button
+        onclick={runWorkflow}
+        class="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-white text-black font-medium rounded hover:bg-neutral-200 cursor-pointer"
+      >
+        <Play size={14} /> Run
+      </button>
+    </div>
+  </header>
+
+  <div class="flex flex-1 overflow-hidden">
+    <aside class="w-48 border-r border-neutral-800 p-3 flex flex-col gap-2 bg-[#0f0f0f]">
+      <div class="text-[11px] uppercase tracking-wider text-neutral-500 mb-1">Tambah Node</div>
+      <button
+        onclick={() => addNode('trigger', 'Trigger')}
+        class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
+      >
+        <Zap size={14} /> Trigger
+      </button>
+      <button
+        onclick={() => addNode('http_request', 'HTTP Request')}
+        class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
+      >
+        <Globe size={14} /> HTTP Request
+      </button>
+      <button
+        onclick={() => addNode('shell', 'Shell')}
+        class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
+      >
+        <Terminal size={14} /> Shell
+      </button>
+    </aside>
+
+    <main class="flex-1 relative">
+      <SvelteFlow
+        bind:nodes
+        bind:edges
+        fitView
+        colorMode="dark"
+        onnodeclick={({ node }) => (selectedId = node.id)}
+      >
+        <Background gap={20} size={1} />
+        <Controls />
+      </SvelteFlow>
+    </main>
+
+    <aside class="w-72 border-l border-neutral-800 p-3 flex flex-col gap-4 bg-[#0f0f0f] overflow-y-auto">
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-neutral-500 mb-2">Konfigurasi</div>
+        {#if selectedNode}
+          <div class="flex flex-col gap-2 text-xs">
+            <label class="text-neutral-400">Label</label>
+            <input
+              value={selectedNode.data.label}
+              oninput={(e) => updateField('label', e.currentTarget.value)}
+              class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
+            />
+
+            {#if selectedNode.data.nodeType === 'http_request'}
+              <label class="text-neutral-400 mt-1">Method</label>
+              <select
+                value={selectedNode.data.method}
+                onchange={(e) => updateField('method', e.currentTarget.value)}
+                class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
+              >
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+              </select>
+
+              <label class="text-neutral-400 mt-1">URL</label>
+              <input
+                value={selectedNode.data.url}
+                oninput={(e) => updateField('url', e.currentTarget.value)}
+                placeholder="https://api.example.com"
+                class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
+              />
+
+              {#if selectedNode.data.method === 'POST'}
+                <label class="text-neutral-400 mt-1">Body</label>
+                <textarea
+                  value={selectedNode.data.body}
+                  oninput={(e) => updateField('body', e.currentTarget.value)}
+                  rows="3"
+                  class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
+                ></textarea>
+              {/if}
+            {/if}
+
+            {#if selectedNode.data.nodeType === 'shell'}
+              <label class="text-neutral-400 mt-1">Command</label>
+              <textarea
+                value={selectedNode.data.command}
+                oninput={(e) => updateField('command', e.currentTarget.value)}
+                placeholder="echo halo dunia"
+                rows="3"
+                class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 font-mono outline-none"
+              ></textarea>
+            {/if}
+
+            <button
+              onclick={deleteSelected}
+              class="mt-2 flex items-center justify-center gap-1.5 px-2.5 py-1.5 border border-neutral-800 text-neutral-400 rounded hover:border-red-900 hover:text-red-400 cursor-pointer"
+            >
+              <Trash2 size={13} /> Hapus Node
+            </button>
+          </div>
+        {:else}
+          <p class="text-xs text-neutral-500">Klik node di kanvas buat edit.</p>
+        {/if}
+      </div>
+
+      <div class="border-t border-neutral-800 pt-3">
+        <div class="text-[11px] uppercase tracking-wider text-neutral-500 mb-2">Log Eksekusi</div>
+        {#if logs.length === 0}
+          <p class="text-xs text-neutral-600">Belum ada output.</p>
+        {:else}
+          <div class="flex flex-col gap-2">
+            {#each logs as log}
+              <div class="p-2 rounded border border-neutral-800 bg-neutral-900 text-xs">
+                <div class="flex justify-between text-neutral-400 mb-1">
+                  <span>{log.node_type}</span>
+                  <span>{log.status}</span>
+                </div>
+                <pre class="whitespace-pre-wrap break-all font-mono text-[11px] text-neutral-200">{log.output}</pre>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    </aside>
+  </div>
+</div>
