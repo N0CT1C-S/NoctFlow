@@ -612,17 +612,11 @@
       class="relative z-10 h-14 px-5 sm:px-8 border-b flex items-center justify-between shrink-0"
       style="border-color: var(--border); background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(8px);"
     >
-      <div class="flex items-center gap-2.5">
-        <div
-          class="w-7 h-7 rounded-lg flex items-center justify-center border"
-          style="background: var(--surface); border-color: var(--border-strong); overflow: hidden;"
-        >
-          <span class="noct-logo w-full h-full block">
-            <img src="/siang.jpg" alt="NoctFlow" class="logo-light" />
-            <img src="/gelap.jpg" alt="NoctFlow" class="logo-dark" />
-          </span>
-        </div>
-        <span class="font-semibold text-sm tracking-tight">NoctFlow</span>
+      <div class="flex items-center">
+        <span class="noct-logo">
+          <img src="/logo/siang.jpg" alt="NoctFlow" class="logo-light" />
+          <img src="/logo/gelap.jpg" alt="NoctFlow" class="logo-dark" />
+        </span>
       </div>
 
       <button
