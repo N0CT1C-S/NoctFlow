@@ -816,7 +816,10 @@ async fn main() {
                 for wf in wfs {
                     let due = match last_run.get(&wf.id) {
                         Some(prev) => prev.elapsed().as_secs() >= wf.interval_secs as u64,
-                        None => true,
+                        None => {
+                            last_run.insert(wf.id.clone(), now);
+                            false
+                        }
                     };
                     if due {
                         last_run.insert(wf.id.clone(), now);
