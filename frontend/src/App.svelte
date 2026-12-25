@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { SvelteFlow, Background, Controls } from '@xyflow/svelte';
-  import { Play, Save, Plus, Terminal, Globe, Zap, Trash2 } from 'lucide-svelte';
+  import { Play, Save, Plus, Terminal, Globe, Zap, Trash2, Copy, Check } from 'lucide-svelte';
 
   const API = 'http://localhost:3000';
 
@@ -11,6 +11,15 @@
   let logs = $state([]);
   let selectedId = $state(null);
   let workflows = $state([]);
+  let copied = $state(false);
+  let webhookUrl = $derived(savedId ? `${API}/webhook/${savedId}` : '');
+
+  function copyWebhook() {
+    if (!webhookUrl) return;
+    navigator.clipboard.writeText(webhookUrl);
+    copied = true;
+    setTimeout(() => (copied = false), 1500);
+  }
 
   let nodes = $state.raw([
     {
@@ -287,6 +296,33 @@
               oninput={(e) => updateField('label', e.currentTarget.value)}
               class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
             />
+
+            {#if selectedNode.data.nodeType === 'trigger'}
+              <label class="text-neutral-400 mt-1">Webhook URL (POST)</label>
+              {#if webhookUrl}
+                <div class="flex gap-1">
+                  <input
+                    readonly
+                    value={webhookUrl}
+                    class="flex-1 bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 font-mono text-[11px] outline-none"
+                  />
+                  <button
+                    onclick={copyWebhook}
+                    class="px-2 border border-neutral-800 rounded hover:border-neutral-600 cursor-pointer"
+                    aria-label="Salin webhook"
+                  >
+                    {#if copied}
+                      <Check size={13} />
+                    {:else}
+                      <Copy size={13} />
+                    {/if}
+                  </button>
+                </div>
+                <pre class="bg-neutral-900 border border-neutral-800 rounded p-2 font-mono text-[10px] text-neutral-400 whitespace-pre-wrap break-all">curl -X POST {webhookUrl} -H "Content-Type: application/json" -d '{"pesan":"tes"}'</pre>
+              {:else}
+                <p class="text-[11px] text-neutral-500">Klik Simpan dulu untuk membuat URL webhook.</p>
+              {/if}
+            {/if}
 
             {#if selectedNode.data.nodeType === 'http_request'}
               <label class="text-neutral-400 mt-1">Method</label>
