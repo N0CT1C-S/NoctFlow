@@ -478,12 +478,20 @@
   function handleCanvasKeydown(e) {
     const tag = e.target?.tagName?.toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const key = e.key.toLowerCase();
+    if (key === 'a') {
+      if (nav !== 'editor' || !nodes.length) return;
+      e.preventDefault();
+      nodes = nodes.map((n) => ({ ...n, selected: true }));
+      selectedId = nodes[0].id;
+      showToast(`${nodes.length} node dipilih`);
+    } else if (key === 'c') {
       if (nodes.some((n) => n.selected || n.id === selectedId)) {
         e.preventDefault();
         copySelectedNodes();
       }
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+    } else if (key === 'v') {
       if (copiedNodes.length) {
         e.preventDefault();
         pasteCopiedNodes();
