@@ -1,35 +1,64 @@
 <script>
   import { onMount } from 'svelte';
-  import { SvelteFlow, Background, Controls } from '@xyflow/svelte';
+  import { SvelteFlow, Background, Controls, MiniMap } from '@xyflow/svelte';
   import NoctNode from './NoctNode.svelte';
-  import { Play, Save, Plus, Terminal, Globe, Zap, Trash2, Copy, Check, GitBranch, Sun, Moon } from 'lucide-svelte';
+  import {
+    Play, Save, Plus, Terminal, Send, Zap, Trash2,
+    Copy, Check, GitBranch, Sun, Moon, RotateCcw, Workflow
+  } from 'lucide-svelte';
 
   const API = 'http://localhost:3000';
   const nodeTypes = { noct: NoctNode };
 
+  let theme = $state(localStorage.getItem('noct-theme') || 'dark');
+  let isDark = $derived(theme === 'dark');
+
   let workflowName = $state('Workflow Baru');
   let savedId = $state(null);
   let statusText = $state('Siap');
+  let statusKind = $state('idle');
   let logs = $state([]);
   let selectedId = $state(null);
   let workflows = $state([]);
-  let theme = $state(localStorage.getItem('noct-theme') || 'dark');
-  let isDark = $derived(theme === 'dark');
+  let copied = $state(false);
+  let copiedCurl = $state(false);
+
+  let nodes = $state.raw([
+    {
+      id: '1',
+      type: 'noct',
+      position: { x: 200, y: 100 },
+      data: { label: 'Trigger', nodeType: 'trigger', url: '', method: 'GET', body: '', command: '', operator: 'contains', value: '' }
+    }
+  ]);
+
+  let edges = $state.raw([]);
+
+  let selectedNode = $derived(nodes.find((n) => n.id === selectedId));
+  let webhookUrl = $derived(savedId ? `${API}/webhook/${savedId}` : '');
+  let curlCmd = $derived(
+    webhookUrl
+      ? `curl -X POST ${webhookUrl} -H "Content-Type: application/json" -d '{"pesan":"tes"}'`
+      : ''
+  );
+
+  let palette = [
+    { type: 'trigger', label: 'Trigger', desc: 'Webhook masuk', color: '#f59e0b', icon: Zap },
+    { type: 'http_request', label: 'HTTP Request', desc: 'API, WA, TG, GitHub', color: '#38bdf8', icon: Send },
+    { type: 'shell', label: 'Shell', desc: 'Eksekusi perintah', color: '#22c55e', icon: Terminal },
+    { type: 'condition', label: 'Condition', desc: 'Cabang If / Else', color: '#a855f7', icon: GitBranch }
+  ];
+
+  onMount(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    fetchWorkflows();
+  });
+
   function toggleTheme() {
     theme = isDark ? 'light' : 'dark';
     localStorage.setItem('noct-theme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
   }
-  let copied = $state(false);
-  let copiedCurl = $state(false);
-  let curlCmd = $derived(webhookUrl ? `curl -X POST ${webhookUrl} -H "Content-Type: application/json" -d '{"pesan":"tes"}'` : "");
-
-  function copyCurl() {
-    if (!curlCmd) return;
-    navigator.clipboard.writeText(curlCmd);
-    copiedCurl = true;
-    setTimeout(() => (copiedCurl = false), 1500);
-  }
-  let webhookUrl = $derived(savedId ? `${API}/webhook/${savedId}` : '');
 
   function copyWebhook() {
     if (!webhookUrl) return;
@@ -38,42 +67,38 @@
     setTimeout(() => (copied = false), 1500);
   }
 
-  let nodes = $state.raw([
-    {
-      id: '1',
-      type: 'noct',
-      position: { x: 180, y: 120 },
-      data: { label: 'Trigger', nodeType: 'trigger', url: '', method: 'GET', body: '', command: '', operator: 'contains', value: '' }
-    }
-  ]);
-
-  let edges = $state.raw([]);
-
-  let selectedNode = $derived(nodes.find((n) => n.id === selectedId));
-
-  onMount(() => {
-    fetchWorkflows();
-  });
+  function copyCurl() {
+    if (!curlCmd) return;
+    navigator.clipboard.writeText(curlCmd);
+    copiedCurl = true;
+    setTimeout(() => (copiedCurl = false), 1500);
+  }
 
   async function fetchWorkflows() {
-    const res = await fetch(`${API}/api/workflows`);
-    if (res.ok) workflows = await res.json();
+    try {
+      const res = await fetch(`${API}/api/workflows`);
+      if (res.ok) workflows = await res.json();
+    } catch {
+      statusText = 'Backend offline';
+      statusKind = 'error';
+    }
   }
 
   function newWorkflow() {
     if (nodes.length > 1 || edges.length > 0) {
-      if (!confirm("Pindah ke workflow baru? Perubahan yang belum disimpan bakal hilang.")) return;
+      if (!confirm('Pindah ke workflow baru? Perubahan yang belum disimpan bakal hilang.')) return;
     }
     savedId = null;
     workflowName = 'Workflow Baru';
     logs = [];
     selectedId = null;
     statusText = 'Siap';
+    statusKind = 'idle';
     nodes = [
       {
         id: '1',
         type: 'noct',
-        position: { x: 180, y: 120 },
+        position: { x: 200, y: 100 },
         data: { label: 'Trigger', nodeType: 'trigger', url: '', method: 'GET', body: '', command: '', operator: 'contains', value: '' }
       }
     ];
@@ -83,26 +108,29 @@
   function openWorkflow(wf) {
     if (wf.id === savedId) return;
     if (nodes.length > 1 || edges.length > 0) {
-      if (!confirm("Pindah workflow? Perubahan yang belum disimpan bakal hilang.")) return;
+      if (!confirm('Pindah workflow? Perubahan yang belum disimpan bakal hilang.')) return;
     }
     savedId = wf.id;
     workflowName = wf.name;
     selectedId = null;
     logs = [];
     statusText = `Dibuka (${wf.id.slice(0, 8)})`;
+    statusKind = 'idle';
 
     const rawNodes = JSON.parse(wf.nodes_json || '[]');
     nodes = rawNodes.map((n, i) => ({
       id: n.id,
       type: 'noct',
-      position: n.position || { x: 180, y: 80 + i * 120 },
+      position: n.position || { x: 200, y: 80 + i * 120 },
       data: {
         label: n.data?.label || n.type,
         nodeType: n.data?.nodeType || n.type,
         url: n.data?.url || '',
         method: n.data?.method || 'GET',
         body: n.data?.body || '',
-        command: n.data?.command || ''
+        command: n.data?.command || '',
+        operator: n.data?.operator || 'contains',
+        value: n.data?.value || ''
       }
     }));
 
@@ -122,6 +150,7 @@
       if (savedId === id) newWorkflow();
       await fetchWorkflows();
       statusText = 'Terhapus';
+      statusKind = 'idle';
     }
   }
 
@@ -132,7 +161,7 @@
       {
         id,
         type: 'noct',
-        position: { x: 180 + nodes.length * 40, y: 160 + nodes.length * 40 },
+        position: { x: 180 + (nodes.length % 4) * 50, y: 140 + (nodes.length % 4) * 55 },
         data: { label, nodeType, url: '', method: 'GET', body: '', command: '', operator: 'contains', value: '' }
       }
     ];
@@ -155,6 +184,7 @@
 
   async function saveWorkflow() {
     statusText = 'Menyimpan...';
+    statusKind = 'running';
     const payload = {
       name: workflowName,
       nodes_json: JSON.stringify(
@@ -165,7 +195,13 @@
           data: n.data
         }))
       ),
-      edges_json: JSON.stringify(edges.map((e) => ({ source: e.source, target: e.target, source_handle: e.sourceHandle || null })))
+      edges_json: JSON.stringify(
+        edges.map((e) => ({
+          source: e.source,
+          target: e.target,
+          source_handle: e.sourceHandle || null
+        }))
+      )
     };
 
     const res = await fetch(`${API}/api/workflows`, {
@@ -178,9 +214,11 @@
       const data = await res.json();
       savedId = data.id;
       statusText = `Tersimpan (${savedId.slice(0, 8)})`;
+      statusKind = 'success';
       await fetchWorkflows();
     } else {
       statusText = 'Gagal simpan';
+      statusKind = 'error';
     }
   }
 
@@ -189,6 +227,7 @@
     if (!savedId) return;
 
     statusText = 'Menjalankan...';
+    statusKind = 'running';
     logs = [];
 
     const res = await fetch(`${API}/api/workflows/${savedId}/run`, {
@@ -200,28 +239,60 @@
     if (res.ok) {
       const exec = await res.json();
       statusText = exec.status === 'success' ? 'Selesai' : 'Gagal';
+      statusKind = exec.status === 'success' ? 'success' : 'error';
       logs = JSON.parse(exec.logs_json || '[]');
     } else {
       statusText = 'Error server';
+      statusKind = 'error';
     }
+  }
+
+  function dotColor(kind) {
+    if (kind === 'success') return '#22c55e';
+    if (kind === 'error') return '#ef4444';
+    if (kind === 'running') return '#f59e0b';
+    return '#71717a';
   }
 </script>
 
-<div class="flex flex-col h-screen {isDark ? 'bg-[#0a0a0a] text-neutral-200' : 'bg-neutral-50 text-neutral-900'}">
-  <header class="h-12 px-4 border-b flex items-center justify-between {isDark ? 'border-neutral-800 bg-[#0f0f0f]' : 'border-neutral-200 bg-white'}">
-    <div class="flex items-center gap-3">
-      <span class="font-semibold tracking-tight {isDark ? 'text-white' : 'text-neutral-900'}">NoctFlow</span>
+<div class="flex flex-col h-screen" style="background: var(--bg); color: var(--text);">
+  <header
+    class="h-14 px-4 border-b flex items-center justify-between shrink-0"
+    style="background: var(--surface); border-color: var(--border);"
+  >
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <div
+          class="w-7 h-7 rounded-lg flex items-center justify-center"
+          style="background: var(--accent); color: var(--accent-text);"
+        >
+          <Workflow size={15} />
+        </div>
+        <span class="font-semibold text-sm tracking-tight">NoctFlow</span>
+      </div>
+
+      <span style="color: var(--border-strong);">/</span>
+
       <input
         bind:value={workflowName}
-        class="border rounded px-2 py-1 text-xs outline-none {isDark ? 'bg-neutral-900 border-neutral-800 text-neutral-200 focus:border-neutral-600' : 'bg-neutral-100 border-neutral-300 text-neutral-900 focus:border-neutral-500'}"
+        class="rounded-lg px-2.5 py-1.5 text-xs border outline-none w-44 transition-colors"
+        style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
       />
-      <span class="text-xs text-neutral-500">{statusText}</span>
+
+      <div
+        class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px]"
+        style="background: var(--surface-alt); border-color: var(--border); color: var(--text-muted);"
+      >
+        <span class="w-1.5 h-1.5 rounded-full" style="background: {dotColor(statusKind)};"></span>
+        <span>{statusText}</span>
+      </div>
     </div>
 
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2 shrink-0">
       <button
         onclick={toggleTheme}
-        class="p-1.5 rounded border cursor-pointer {isDark ? 'border-neutral-700 hover:bg-neutral-800 text-neutral-200' : 'border-neutral-300 hover:bg-neutral-100 text-neutral-700'}"
+        class="p-2 rounded-lg border cursor-pointer transition-colors"
+        style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
         aria-label="Ganti tema"
       >
         {#if isDark}
@@ -230,15 +301,19 @@
           <Moon size={14} />
         {/if}
       </button>
+
       <button
         onclick={saveWorkflow}
-        class="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-neutral-700 rounded hover:bg-neutral-800 cursor-pointer"
+        class="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border cursor-pointer transition-colors font-medium"
+        style="background: var(--surface); border-color: var(--border); color: var(--text);"
       >
         <Save size={14} /> Simpan
       </button>
+
       <button
         onclick={runWorkflow}
-        class="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-white text-black font-medium rounded hover:bg-neutral-200 cursor-pointer"
+        class="flex items-center gap-1.5 px-3.5 py-1.5 text-xs rounded-lg cursor-pointer transition-opacity hover:opacity-90 font-semibold"
+        style="background: var(--accent); color: var(--accent-text);"
       >
         <Play size={14} /> Run
       </button>
@@ -246,62 +321,70 @@
   </header>
 
   <div class="flex flex-1 overflow-hidden">
-    <aside class="w-52 border-r p-3 flex flex-col gap-4 overflow-y-auto {isDark ? 'border-neutral-800 bg-[#0f0f0f]' : 'border-neutral-200 bg-white'}">
+    <aside
+      class="w-60 border-r p-3.5 flex flex-col gap-5 overflow-y-auto shrink-0"
+      style="background: var(--surface); border-color: var(--border);"
+    >
       <div class="flex flex-col gap-2">
-        <div class="text-[11px] uppercase tracking-wider text-neutral-500">Tambah Node</div>
-        <button
-          onclick={() => addNode('trigger', 'Trigger')}
-          class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
-        >
-          <Zap size={14} /> Trigger
-        </button>
-        <button
-          onclick={() => addNode('http_request', 'HTTP Request')}
-          class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
-        >
-          <Globe size={14} /> HTTP Request
-        </button>
-        <button
-          onclick={() => addNode('shell', 'Shell')}
-          class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
-        >
-          <Terminal size={14} /> Shell
-        </button>
-        <button
-          onclick={() => addNode('condition', 'Condition')}
-          class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
-        >
-          <GitBranch size={14} /> Condition
-        </button>
+        <div class="text-[10px] font-semibold uppercase tracking-widest px-1" style="color: var(--text-dim);">
+          Tambah Node
+        </div>
+        {#each palette as item}
+          {@const Icon = item.icon}
+          <button
+            onclick={() => addNode(item.type, item.label)}
+            class="flex items-center gap-2.5 p-2 rounded-xl border text-left cursor-pointer transition-colors"
+            style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+          >
+            <div
+              class="w-7 h-7 rounded-lg border flex items-center justify-center shrink-0"
+              style="background: var(--surface); border-color: var(--border);"
+            >
+              <Icon size={14} style="color: {item.color};" />
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-medium leading-tight">{item.label}</div>
+              <div class="text-[10px] truncate" style="color: var(--text-muted);">{item.desc}</div>
+            </div>
+          </button>
+        {/each}
       </div>
 
-      <div class="border-t border-neutral-800 pt-3 flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] uppercase tracking-wider text-neutral-500">Tersimpan</span>
+      <div class="border-t pt-4 flex flex-col gap-2" style="border-color: var(--border);">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-[10px] font-semibold uppercase tracking-widest" style="color: var(--text-dim);">
+            Tersimpan ({workflows.length})
+          </span>
           <button
             onclick={newWorkflow}
-            class="flex items-center gap-1 text-[11px] text-neutral-400 hover:text-white cursor-pointer"
+            class="flex items-center gap-1 text-[11px] font-medium cursor-pointer"
+            style="color: var(--text-muted);"
           >
             <Plus size={12} /> Baru
           </button>
         </div>
 
         {#if workflows.length === 0}
-          <p class="text-xs text-neutral-600">Belum ada workflow.</p>
+          <p class="text-xs px-1" style="color: var(--text-dim);">Belum ada workflow.</p>
         {:else}
           <div class="flex flex-col gap-1.5">
             {#each workflows as wf}
+              {@const active = savedId === wf.id}
               <div
                 role="button"
                 tabindex="0"
                 onclick={() => openWorkflow(wf)}
                 onkeydown={(e) => e.key === 'Enter' && openWorkflow(wf)}
-                class="flex items-center justify-between px-2.5 py-2 rounded border text-xs cursor-pointer transition-colors {savedId === wf.id ? 'border-white bg-neutral-900 text-white' : 'border-neutral-800 hover:border-neutral-600 text-neutral-300'}"
+                class="flex items-center justify-between px-2.5 py-2 rounded-lg border text-xs cursor-pointer transition-colors"
+                style="background: {active ? 'var(--surface-hover)' : 'var(--surface-alt)'}; border-color: {active ? 'var(--accent)' : 'var(--border)'}; color: var(--text);"
               >
-                <span class="truncate pr-2">{wf.name}</span>
+                <div class="min-w-0 pr-2">
+                  <div class="truncate font-medium">{wf.name}</div>
+                  <div class="text-[10px] font-mono" style="color: var(--text-dim);">{wf.id.slice(0, 8)}</div>
+                </div>
                 <button
                   onclick={(e) => deleteWorkflow(wf.id, e)}
-                  class="text-neutral-500 hover:text-red-400 shrink-0 cursor-pointer"
+                  class="shrink-0 cursor-pointer opacity-60 hover:opacity-100 hover:text-rose-500"
                   aria-label="Hapus workflow"
                 >
                   <Trash2 size={13} />
@@ -313,7 +396,7 @@
       </div>
     </aside>
 
-    <main class="flex-1 relative">
+    <main class="flex-1 relative" style="background: var(--canvas);">
       <SvelteFlow
         bind:nodes
         bind:edges
@@ -322,169 +405,229 @@
         colorMode={theme}
         proOptions={{ hideAttribution: true }}
         onnodeclick={({ node }) => (selectedId = node.id)}
+        onpaneclick={() => (selectedId = null)}
       >
-        <Background gap={20} size={1} />
+        <Background gap={22} size={1} patternColor={isDark ? '#262626' : '#d4d4d8'} />
         <Controls />
+        <MiniMap pannable zoomable />
       </SvelteFlow>
     </main>
 
-    <aside class="w-72 border-l p-3 flex flex-col gap-4 overflow-y-auto {isDark ? 'border-neutral-800 bg-[#0f0f0f]' : 'border-neutral-200 bg-white'}">
+    <aside
+      class="w-76 border-l p-3.5 flex flex-col gap-5 overflow-y-auto shrink-0"
+      style="background: var(--surface); border-color: var(--border);"
+    >
       <div>
-        <div class="text-[11px] uppercase tracking-wider text-neutral-500 mb-2">Konfigurasi</div>
+        <div class="text-[10px] font-semibold uppercase tracking-widest mb-2.5" style="color: var(--text-dim);">
+          Konfigurasi
+        </div>
+
         {#if selectedNode}
-          <div class="flex flex-col gap-2 text-xs">
-            <label class="text-neutral-400">Label</label>
-            <input
-              value={selectedNode.data.label}
-              oninput={(e) => updateField('label', e.currentTarget.value)}
-              class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
-            />
+          <div class="flex flex-col gap-2.5 text-xs">
+            <div class="flex flex-col gap-1">
+              <label class="text-[11px] font-medium" style="color: var(--text-muted);">Label</label>
+              <input
+                value={selectedNode.data.label}
+                oninput={(e) => updateField('label', e.currentTarget.value)}
+                class="rounded-lg px-2.5 py-1.5 border outline-none"
+                style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+              />
+            </div>
 
             {#if selectedNode.data.nodeType === 'trigger'}
-              <label class="text-neutral-400 mt-1">Webhook URL (POST)</label>
-              {#if webhookUrl}
-                <div class="flex gap-1">
-                  <input
-                    readonly
-                    value={webhookUrl}
-                    class="flex-1 bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 font-mono text-[11px] outline-none"
-                  />
-                  <button
-                    onclick={copyWebhook}
-                    class="px-2 border border-neutral-800 rounded hover:border-neutral-600 cursor-pointer"
-                    aria-label="Salin webhook"
-                  >
-                    {#if copied}
-                      <Check size={13} />
-                    {:else}
-                      <Copy size={13} />
-                    {/if}
-                  </button>
-                </div>
-                <p class="text-[11px] text-neutral-500 mt-2 leading-relaxed">
-                  Kirim POST ke URL di atas buat memicu workflow dari luar. Data JSON masuk ke node berikutnya lewat <code class="text-neutral-300">&#123;&#123;input&#125;&#125;</code>.
-                </p>
-                <div class="flex items-center justify-between mt-2">
-                  <span class="text-[11px] text-neutral-400">Contoh tes di terminal</span>
-                  <button
-                    onclick={copyCurl}
-                    class="flex items-center gap-1 text-[10px] text-neutral-400 hover:text-white cursor-pointer"
-                  >
-                    {#if copiedCurl}
-                      <Check size={11} /> Tersalin
-                    {:else}
-                      <Copy size={11} /> Salin
-                    {/if}
-                  </button>
-                </div>
-                <pre class="bg-neutral-900 border border-neutral-800 rounded p-2 font-mono text-[10px] text-neutral-300 whitespace-pre-wrap break-all">{curlCmd}</pre>
-              {:else}
-                <p class="text-[11px] text-neutral-500">Klik Simpan dulu untuk membuat URL webhook.</p>
-              {/if}
+              <div class="flex flex-col gap-1">
+                <label class="text-[11px] font-medium" style="color: var(--text-muted);">Webhook URL (POST)</label>
+                {#if webhookUrl}
+                  <div class="flex gap-1.5">
+                    <input
+                      readonly
+                      value={webhookUrl}
+                      class="flex-1 rounded-lg px-2 py-1.5 border font-mono text-[11px] outline-none"
+                      style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                    />
+                    <button
+                      onclick={copyWebhook}
+                      class="px-2.5 rounded-lg border cursor-pointer"
+                      style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                      aria-label="Salin webhook"
+                    >
+                      {#if copied}
+                        <Check size={13} class="text-emerald-500" />
+                      {:else}
+                        <Copy size={13} />
+                      {/if}
+                    </button>
+                  </div>
+                  <p class="text-[11px] leading-relaxed mt-1" style="color: var(--text-muted);">
+                    Kirim JSON ke URL di atas. Data masuk ke node berikutnya lewat <code class="font-mono px-1 rounded" style="background: var(--surface-alt);">&#123;&#123;input&#125;&#125;</code>.
+                  </p>
+                  <div class="flex items-center justify-between mt-1.5">
+                    <span class="text-[11px]" style="color: var(--text-muted);">Contoh cURL</span>
+                    <button
+                      onclick={copyCurl}
+                      class="flex items-center gap-1 text-[10px] cursor-pointer"
+                      style="color: var(--text-muted);"
+                    >
+                      {#if copiedCurl}
+                        <Check size={11} class="text-emerald-500" /> Tersalin
+                      {:else}
+                        <Copy size={11} /> Salin
+                      {/if}
+                    </button>
+                  </div>
+                  <pre
+                    class="rounded-lg p-2.5 border font-mono text-[10px] whitespace-pre-wrap break-all"
+                    style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                  >{curlCmd}</pre>
+                {:else}
+                  <p class="text-[11px]" style="color: var(--text-muted);">Klik Simpan dulu untuk membuat URL webhook.</p>
+                {/if}
+              </div>
             {/if}
 
             {#if selectedNode.data.nodeType === 'http_request'}
-              <label class="text-neutral-400 mt-1">Method</label>
-              <select
-                value={selectedNode.data.method}
-                onchange={(e) => updateField('method', e.currentTarget.value)}
-                class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
-              >
-                <option value="GET">GET</option>
-                <option value="POST">POST</option>
-              </select>
+              <div class="flex flex-col gap-1">
+                <label class="text-[11px] font-medium" style="color: var(--text-muted);">Method</label>
+                <select
+                  value={selectedNode.data.method}
+                  onchange={(e) => updateField('method', e.currentTarget.value)}
+                  class="rounded-lg px-2.5 py-1.5 border outline-none"
+                  style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                >
+                  <option value="GET">GET</option>
+                  <option value="POST">POST</option>
+                </select>
+              </div>
 
-              <label class="text-neutral-400 mt-1">URL</label>
-              <input
-                value={selectedNode.data.url}
-                oninput={(e) => updateField('url', e.currentTarget.value)}
-                placeholder="https://api.example.com"
-                class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
-              />
+              <div class="flex flex-col gap-1">
+                <label class="text-[11px] font-medium" style="color: var(--text-muted);">URL</label>
+                <input
+                  value={selectedNode.data.url}
+                  oninput={(e) => updateField('url', e.currentTarget.value)}
+                  placeholder="https://api.example.com"
+                  class="rounded-lg px-2.5 py-1.5 border outline-none"
+                  style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                />
+              </div>
 
               {#if selectedNode.data.method === 'POST'}
-                <label class="text-neutral-400 mt-1">Body</label>
-                <textarea
-                  value={selectedNode.data.body}
-                  oninput={(e) => updateField('body', e.currentTarget.value)}
-                  rows="3"
-                  class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
-                ></textarea>
+                <div class="flex flex-col gap-1">
+                  <label class="text-[11px] font-medium" style="color: var(--text-muted);">Body</label>
+                  <textarea
+                    value={selectedNode.data.body}
+                    oninput={(e) => updateField('body', e.currentTarget.value)}
+                    rows="3"
+                    class="rounded-lg px-2.5 py-1.5 border font-mono text-[11px] outline-none"
+                    style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                  ></textarea>
+                </div>
               {/if}
             {/if}
 
             {#if selectedNode.data.nodeType === 'condition'}
-              <label class="text-neutral-400 mt-1">Operator</label>
-              <select
-                value={selectedNode.data.operator || 'contains'}
-                onchange={(e) => updateField('operator', e.currentTarget.value)}
-                class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
-              >
-                <option value="contains">Contains</option>
-                <option value="equals">Equals</option>
-                <option value="not_contains">Not Contains</option>
-                <option value="not_empty">Not Empty</option>
-              </select>
+              <div class="flex flex-col gap-1">
+                <label class="text-[11px] font-medium" style="color: var(--text-muted);">Operator</label>
+                <select
+                  value={selectedNode.data.operator || 'contains'}
+                  onchange={(e) => updateField('operator', e.currentTarget.value)}
+                  class="rounded-lg px-2.5 py-1.5 border outline-none"
+                  style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                >
+                  <option value="contains">Contains</option>
+                  <option value="equals">Equals</option>
+                  <option value="not_contains">Not Contains</option>
+                  <option value="not_empty">Not Empty</option>
+                </select>
+              </div>
 
               {#if selectedNode.data.operator !== 'not_empty'}
-                <label class="text-neutral-400 mt-1">Nilai</label>
-                <input
-                  value={selectedNode.data.value || ''}
-                  oninput={(e) => updateField('value', e.currentTarget.value)}
-                  placeholder="teks yang dicari"
-                  class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
-                />
+                <div class="flex flex-col gap-1">
+                  <label class="text-[11px] font-medium" style="color: var(--text-muted);">Nilai</label>
+                  <input
+                    value={selectedNode.data.value || ''}
+                    oninput={(e) => updateField('value', e.currentTarget.value)}
+                    placeholder="teks yang dicari"
+                    class="rounded-lg px-2.5 py-1.5 border outline-none"
+                    style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                  />
+                </div>
               {/if}
 
-              <p class="text-[11px] text-neutral-500 mt-1 leading-relaxed">
-                Titik bawah kiri = <span class="text-neutral-300">True</span>, titik bawah kanan = <span class="text-neutral-300">False</span>.
+              <p class="text-[11px] leading-relaxed" style="color: var(--text-muted);">
+                Titik kiri (<span class="text-emerald-500 font-semibold">T</span>) = True, titik kanan (<span class="text-rose-500 font-semibold">F</span>) = False.
               </p>
             {/if}
 
             {#if selectedNode.data.nodeType === 'shell'}
-              <label class="text-neutral-400 mt-1">Command</label>
-              <textarea
-                value={selectedNode.data.command}
-                oninput={(e) => updateField('command', e.currentTarget.value)}
-                placeholder="echo halo dunia"
-                rows="3"
-                class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 font-mono outline-none"
-              ></textarea>
+              <div class="flex flex-col gap-1">
+                <label class="text-[11px] font-medium" style="color: var(--text-muted);">Command</label>
+                <textarea
+                  value={selectedNode.data.command}
+                  oninput={(e) => updateField('command', e.currentTarget.value)}
+                  placeholder="echo halo dunia"
+                  rows="3"
+                  class="rounded-lg px-2.5 py-1.5 border font-mono text-[11px] outline-none"
+                  style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                ></textarea>
+              </div>
             {/if}
 
             <button
               onclick={deleteSelected}
-              class="mt-2 flex items-center justify-center gap-1.5 px-2.5 py-1.5 border border-neutral-800 text-neutral-400 rounded hover:border-red-900 hover:text-red-400 cursor-pointer"
+              class="mt-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border cursor-pointer hover:text-rose-500 hover:border-rose-500 transition-colors"
+              style="background: var(--surface-alt); border-color: var(--border); color: var(--text-muted);"
             >
               <Trash2 size={13} /> Hapus Node
             </button>
           </div>
         {:else}
-          <div class="text-xs text-neutral-400 flex flex-col gap-2 leading-relaxed">
-            <p class="text-neutral-300 font-medium">Cara pakai:</p>
-            <ol class="list-decimal list-inside flex flex-col gap-1.5 text-[11px] text-neutral-400">
-              <li>Pilih node di sidebar kiri (Trigger, HTTP Request, Shell).</li>
-              <li>Tarik garis dari titik bawah node ke titik atas node tujuan.</li>
-              <li>Klik node untuk atur perintah atau URL webhook.</li>
-              <li>Klik <span class="text-neutral-200">Simpan</span> untuk dapat ID workflow, lalu <span class="text-neutral-200">Run</span> untuk jalanin.</li>
+          <div class="rounded-xl border p-3 text-xs flex flex-col gap-2 leading-relaxed" style="background: var(--surface-alt); border-color: var(--border); color: var(--text-muted);">
+            <span class="font-semibold text-[11px]" style="color: var(--text);">Cara pakai</span>
+            <ol class="list-decimal list-inside flex flex-col gap-1.5 text-[11px]">
+              <li>Pilih node di sidebar kiri.</li>
+              <li>Tarik titik bawah node ke titik atas tujuan.</li>
+              <li>Klik node buat atur URL, command, atau kondisi.</li>
+              <li>Klik Simpan lalu Run untuk eksekusi.</li>
             </ol>
           </div>
         {/if}
       </div>
 
-      <div class="border-t border-neutral-800 pt-3">
-        <div class="text-[11px] uppercase tracking-wider text-neutral-500 mb-2">Log Eksekusi</div>
+      <div class="border-t pt-4" style="border-color: var(--border);">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-[10px] font-semibold uppercase tracking-widest" style="color: var(--text-dim);">
+            Log Eksekusi
+          </span>
+          {#if logs.length > 0}
+            <button
+              onclick={() => (logs = [])}
+              class="flex items-center gap-1 text-[10px] cursor-pointer"
+              style="color: var(--text-muted);"
+            >
+              <RotateCcw size={11} /> Clear
+            </button>
+          {/if}
+        </div>
+
         {#if logs.length === 0}
-          <p class="text-xs text-neutral-600">Belum ada output.</p>
+          <p class="text-xs" style="color: var(--text-dim);">Belum ada output.</p>
         {:else}
           <div class="flex flex-col gap-2">
             {#each logs as log}
-              <div class="p-2 rounded border border-neutral-800 bg-neutral-900 text-xs">
-                <div class="flex justify-between text-neutral-400 mb-1">
-                  <span>{log.node_type}</span>
-                  <span>{log.status}</span>
+              <div
+                class="p-2.5 rounded-xl border text-xs"
+                style="background: var(--surface-alt); border-color: var(--border);"
+              >
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="font-medium text-[11px]" style="color: var(--text);">{log.node_type}</span>
+                  <span
+                    class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded"
+                    style="background: var(--surface); color: {log.status === 'error' || log.status === 'false' ? '#ef4444' : '#22c55e'};"
+                  >
+                    {log.status}
+                  </span>
                 </div>
-                <pre class="whitespace-pre-wrap break-all font-mono text-[11px] text-neutral-200">{log.output}</pre>
+                <pre class="whitespace-pre-wrap break-all font-mono text-[10px]" style="color: var(--text-muted);">{log.output}</pre>
               </div>
             {/each}
           </div>
