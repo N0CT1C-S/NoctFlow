@@ -245,6 +245,11 @@
     }
   }
 
+  function handleGoogleAuth() {
+    authError = 'Google OAuth belum dikonfigurasi di backend. Gunakan email & password dulu.';
+    authInfo = '';
+  }
+
   async function logout() {
     if (token) {
       await fetch(`${apiUrl}/api/auth/logout`, {
@@ -855,7 +860,7 @@
               {#if authLoading}
                 Memproses...
               {:else if authTab === 'login'}
-                Masuk ke Workspace
+                Masuk ke NoctFlow
               {:else if authTab === 'register'}
                 Buat Akun
               {:else if authTab === 'forgot'}
@@ -865,6 +870,29 @@
               {/if}
             </button>
           </form>
+
+          {#if authTab === 'login' || authTab === 'register'}
+            <div class="flex items-center gap-3">
+              <div class="h-px flex-1" style="background: var(--border);"></div>
+              <span class="text-[10px] uppercase tracking-wider font-mono" style="color: var(--text-dim);">atau</span>
+              <div class="h-px flex-1" style="background: var(--border);"></div>
+            </div>
+
+            <button
+              type="button"
+              onclick={handleGoogleAuth}
+              class="w-full py-2.5 px-3 rounded-xl border text-xs font-medium flex items-center justify-center gap-2.5 cursor-pointer hover:opacity-90"
+              style="background: var(--bg); border-color: var(--border); color: var(--text);"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.19-2.08H12z"/>
+                <path fill="#4285F4" d="M12 22c2.76 0 5.08-.91 6.77-2.48l-3.3-2.56c-.91.61-2.08.98-3.47.98-2.67 0-4.93-1.8-5.74-4.22H2.85v2.64C4.53 19.7 7.99 22 12 22z"/>
+                <path fill="#FBBC05" d="M6.26 13.72A5.98 5.98 0 0 1 5.95 12c0-.6.11-1.18.31-1.72V7.64H2.85A9.99 9.99 0 0 0 2 12c0 1.61.39 3.13 1.07 4.48l3.19-2.76z"/>
+                <path fill="#34A853" d="M12 6.06c1.5 0 2.85.52 3.91 1.53l2.93-2.93C17.07 2.99 14.76 2 12 2 7.99 2 4.53 4.3 2.85 7.64l3.41 2.64c.81-2.42 3.07-4.22 5.74-4.22z"/>
+              </svg>
+              <span>{authTab === 'login' ? 'Masuk dengan Google' : 'Daftar dengan Google'}</span>
+            </button>
+          {/if}
 
           <div class="flex items-center justify-between text-[11px] pt-2 border-t" style="color: var(--text-muted); border-color: var(--border);">
             {#if authTab === 'login'}
