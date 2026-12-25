@@ -2,37 +2,43 @@
 @import "@xyflow/svelte/dist/style.css";
 
 :root, [data-theme="dark"] {
-  --bg: #0a0a0a;
-  --surface: #111111;
-  --surface-hover: #1a1a1a;
-  --surface-alt: #161616;
-  --border: #242424;
-  --border-strong: #3a3a3a;
-  --text: #f3f3f3;
-  --text-muted: #8a8a8a;
-  --text-dim: #5e5e5e;
-  --accent: #f3f3f3;
-  --accent-text: #0a0a0a;
-  --canvas: #090909;
-  --dot: #262626;
-  --edge: #525252;
+  --bg: #08080a;
+  --surface: #111114;
+  --surface-hover: #1b1b20;
+  --surface-alt: #16161a;
+  --border: #24242a;
+  --border-strong: #3a3a44;
+  --text: #f4f4f5;
+  --text-muted: #9898a2;
+  --text-dim: #62626c;
+  --accent: #f4f4f5;
+  --accent-text: #09090b;
+  --canvas: #070709;
+  --dot: #23232a;
+  --edge: #52525b;
+  --mask: rgba(8, 8, 10, 0.72);
 }
 
 [data-theme="light"] {
-  --bg: #f6f6f7;
+  --bg: #f4f4f6;
   --surface: #ffffff;
-  --surface-hover: #f2f2f3;
-  --surface-alt: #f4f4f5;
-  --border: #e4e4e7;
+  --surface-hover: #f2f2f5;
+  --surface-alt: #f5f5f7;
+  --border: #e4e4e8;
   --border-strong: #a1a1aa;
-  --text: #111111;
+  --text: #0f0f12;
   --text-muted: #52525b;
   --text-dim: #71717a;
-  --accent: #111111;
+  --accent: #111114;
   --accent-text: #ffffff;
-  --canvas: #f8f8f9;
+  --canvas: #f8f8fa;
   --dot: #d4d4d8;
   --edge: #71717a;
+  --mask: rgba(244, 244, 246, 0.72);
+}
+
+* {
+  box-sizing: border-box;
 }
 
 html, body, #app {
@@ -42,6 +48,29 @@ html, body, #app {
   background: var(--bg);
   color: var(--text);
   font-family: Inter, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea {
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease, transform 120ms ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
 }
 
 .svelte-flow {
@@ -56,12 +85,17 @@ html, body, #app {
   --xy-controls-button-color: var(--text);
   --xy-controls-button-border-color: var(--border);
   --xy-minimap-background-color: var(--surface);
-  --xy-minimap-mask-background-color: rgba(128, 128, 128, 0.14);
+  --xy-minimap-mask-background-color: var(--mask);
 }
 
 .svelte-flow__edge-path {
   stroke: var(--edge) !important;
   stroke-width: 1.75px;
+  transition: stroke 200ms ease;
+}
+
+.svelte-flow__node {
+  transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .svelte-flow__handle {
@@ -69,24 +103,26 @@ html, body, #app {
   height: 8px !important;
   background: var(--surface) !important;
   border: 1.5px solid var(--border-strong) !important;
+  transition: transform 140ms ease, border-color 140ms ease;
 }
 
 .svelte-flow__handle:hover {
   border-color: var(--accent) !important;
-  transform: scale(1.2);
+  transform: scale(1.25);
 }
 
 .svelte-flow__controls {
   border: 1px solid var(--border) !important;
-  border-radius: 8px !important;
+  border-radius: 10px !important;
   overflow: hidden;
-  box-shadow: none !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25) !important;
 }
 
 .svelte-flow__minimap {
   border: 1px solid var(--border) !important;
-  border-radius: 8px !important;
+  border-radius: 12px !important;
   overflow: hidden;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35) !important;
 }
 
 @keyframes noct-flow {
@@ -103,4 +139,19 @@ html, body, #app {
   stroke-width: 2.25px !important;
   stroke-dasharray: 6 6 !important;
   animation: noct-flow 0.6s linear infinite !important;
+}
+
+@keyframes noct-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.noct-pop {
+  animation: noct-pop 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
