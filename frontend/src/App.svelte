@@ -53,6 +53,9 @@
   }
 
   function newWorkflow() {
+    if (nodes.length > 1 || edges.length > 0) {
+      if (!confirm("Pindah ke workflow baru? Perubahan yang belum disimpan bakal hilang.")) return;
+    }
     savedId = null;
     workflowName = 'Workflow Baru';
     logs = [];
@@ -70,6 +73,10 @@
   }
 
   function openWorkflow(wf) {
+    if (wf.id === savedId) return;
+    if (nodes.length > 1 || edges.length > 0) {
+      if (!confirm("Pindah workflow? Perubahan yang belum disimpan bakal hilang.")) return;
+    }
     savedId = wf.id;
     workflowName = wf.name;
     selectedId = null;
