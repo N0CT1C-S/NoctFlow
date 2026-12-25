@@ -2,14 +2,15 @@
   import { onMount } from 'svelte';
   import { SvelteFlow, Background, Controls, MiniMap } from '@xyflow/svelte';
   import NoctNode from './NoctNode.svelte';
+  import NoctLogo from './NoctLogo.svelte';
   import NetBg from './NetBg.svelte';
   import {
     Play, Save, Plus, Terminal, Send, Zap, Trash2,
     Copy, Check, GitBranch, Clock, Braces, Sun, Moon, RotateCcw,
-    ChevronDown, Download, FilePlus, User, LogOut, X,
+    ChevronDown, Download, Upload, FilePlus, User, LogOut, X,
     Mail, Lock, Eye, EyeOff, Settings, Server, Palette,
-    Database, LayoutGrid, Workflow, Sparkles, History,
-    KeyRound, Search, ShieldCheck, AlertCircle
+    Database, LayoutGrid, Workflow, Layers, History,
+    KeyRound, Search, ShieldCheck, AlertCircle, Webhook, Bell, Cpu, RefreshCw
   } from 'lucide-svelte';
 
   const DEFAULT_API = 'http://localhost:3000';
@@ -17,28 +18,64 @@
 
   const TEMPLATES = [
     {
-      id: 'tpl-yt',
-      name: 'Download Video + Cek File',
-      desc: 'Jalankan yt-dlp lalu cek hasil file di ~/Downloads.',
+      id: 'tpl-uptime-discord',
+      name: 'Cek HTTP Uptime -> Alert Discord',
+      desc: 'Pantau endpoint HTTP dan kirim notifikasi ke Discord melalui branch error saat gagal.',
+      cron_expr: '*/5 * * * *',
       nodes: [
-        { id: '1', type: 'trigger', position: { x: 180, y: 60 }, data: { label: 'Trigger', nodeType: 'trigger', url: '', method: 'GET', body: '', command: '', operator: 'contains', value: '' } },
-        { id: '2', type: 'shell', position: { x: 180, y: 200 }, data: { label: 'Download', nodeType: 'shell', url: '', method: 'GET', body: '', command: 'echo DOWNLOAD_OK', operator: 'contains', value: '' } },
-        { id: '3', type: 'condition', position: { x: 180, y: 340 }, data: { label: 'Cek Sukses', nodeType: 'condition', url: '', method: 'GET', body: '', command: '', operator: 'contains', value: 'DOWNLOAD_OK' } }
+        { id: '1', type: 'trigger', position: { x: 200, y: 60 }, data: { label: 'Trigger Uptime', nodeType: 'trigger', url: '', method: 'GET', body: '', headers: '{}', command: '', operator: 'contains', value: '', path: '', provider: 'discord', webhook_url: '', bot_token: '', chat_id: '', message: '' } },
+        { id: '2', type: 'http_request', position: { x: 200, y: 190 }, data: { label: 'Cek Endpoint', nodeType: 'http_request', url: 'https://httpbin.org/status/200', method: 'GET', body: '', headers: '{}', timeout_secs: 10, command: '', operator: 'contains', value: '', path: '', provider: 'discord', webhook_url: '', bot_token: '', chat_id: '', message: '' } },
+        { id: '3', type: 'notify', position: { x: 430, y: 190 }, data: { label: 'Alert Discord', nodeType: 'notify', url: '', method: 'GET', body: '', headers: '{}', command: '', operator: 'contains', value: '', path: '', provider: 'discord', webhook_url: '{{ $env.DISCORD_WEBHOOK }}', bot_token: '', chat_id: '', message: 'Service down: {{ $json.error }}' } }
       ],
       edges: [
         { id: 'e1', source: '1', target: '2', source_handle: null },
-        { id: 'e2', source: '2', target: '3', source_handle: null }
+        { id: 'e2', source: '2', target: '3', source_handle: 'error' }
       ]
     },
     {
-      id: 'tpl-api',
-      name: 'Webhook -> HTTP GET',
-      desc: 'Terima webhook lalu panggil endpoint API eksternal.',
+      id: 'tpl-webhook-telegram',
+      name: 'Webhook -> Filter Kondisi -> Telegram',
+      desc: 'Terima payload webhook custom, saring isi pesan, lalu kirim alert ke Telegram.',
+      cron_expr: '',
       nodes: [
-        { id: '1', type: 'trigger', position: { x: 180, y: 80 }, data: { label: 'Webhook', nodeType: 'trigger', url: '', method: 'GET', body: '', command: '', operator: 'contains', value: '' } },
-        { id: '2', type: 'http_request', position: { x: 180, y: 240 }, data: { label: 'Fetch API', nodeType: 'http_request', url: 'https://httpbin.org/get', method: 'GET', body: '', headers: '{}', command: '', operator: 'contains', value: '' } }
+        { id: '1', type: 'webhook', position: { x: 200, y: 60 }, data: { label: 'Order Hook', nodeType: 'webhook', url: '', method: 'GET', body: '', headers: '{}', command: '', operator: 'contains', value: '', path: 'order-masuk', provider: 'discord', webhook_url: '', bot_token: '', chat_id: '', message: '' } },
+        { id: '2', type: 'condition', position: { x: 200, y: 190 }, data: { label: 'Filter Status', nodeType: 'condition', url: '', method: 'GET', body: '', headers: '{}', command: '', operator: 'contains', value: 'urgent', path: '', provider: 'discord', webhook_url: '', bot_token: '', chat_id: '', message: '' } },
+        { id: '3', type: 'notify', position: { x: 120, y: 340 }, data: { label: 'Kirim Telegram', nodeType: 'notify', url: '', method: 'GET', body: '', headers: '{}', command: '', operator: 'contains', value: '', path: '', provider: 'telegram', webhook_url: '', bot_token: '{{ $env.TELEGRAM_TOKEN }}', chat_id: '{{ $env.TELEGRAM_CHAT_ID }}', message: 'Alert webhook: {{input}}' } }
       ],
-      edges: [{ id: 'e1', source: '1', target: '2', source_handle: null }]
+      edges: [
+        { id: 'e1', source: '1', target: '2', source_handle: null },
+        { id: 'e2', source: '2', target: '3', source_handle: 'true' }
+      ]
+    },
+    {
+      id: 'tpl-cron-shell',
+      name: 'Cron -> Shell Healthcheck',
+      desc: 'Jalankan pengecekan disk dan memori berkala menggunakan jadwal cron UTC.',
+      cron_expr: '0 * * * *',
+      nodes: [
+        { id: '1', type: 'trigger', position: { x: 200, y: 60 }, data: { label: 'Cron Tiap Jam', nodeType: 'trigger', url: '', method: 'GET', body: '', headers: '{}', command: '', operator: 'contains', value: '', path: '', provider: 'discord', webhook_url: '', bot_token: '', chat_id: '', message: '' } },
+        { id: '2', type: 'shell', position: { x: 200, y: 200 }, data: { label: 'Cek Disk & Uptime', nodeType: 'shell', url: '', method: 'GET', body: '', headers: '{}', command: 'uptime && df -h /', timeout_secs: 15, operator: 'contains', value: '', path: '', provider: 'discord', webhook_url: '', bot_token: '', chat_id: '', message: '' } }
+      ],
+      edges: [
+        { id: 'e1', source: '1', target: '2', source_handle: null }
+      ]
+    },
+    {
+      id: 'tpl-http-set-notify',
+      name: 'HTTP Fetch -> Set JSON Patch -> Notify',
+      desc: 'Ambil data JSON dari API, tambahkan metadata dengan Set, lalu kirim ringkasan.',
+      cron_expr: '',
+      nodes: [
+        { id: '1', type: 'trigger', position: { x: 200, y: 50 }, data: { label: 'Mulai', nodeType: 'trigger', url: '', method: 'GET', body: '', headers: '{}', command: '', operator: 'contains', value: '', path: '', provider: 'discord', webhook_url: '', bot_token: '', chat_id: '', message: '' } },
+        { id: '2', type: 'http_request', position: { x: 200, y: 170 }, data: { label: 'Fetch Data', nodeType: 'http_request', url: 'https://httpbin.org/json', method: 'GET', body: '', headers: '{}', timeout_secs: 15, command: '', operator: 'contains', value: '', path: '', provider: 'discord', webhook_url: '', bot_token: '', chat_id: '', message: '' } },
+        { id: '3', type: 'set', position: { x: 200, y: 290 }, data: { label: 'Patch JSON', nodeType: 'set', url: '', method: 'GET', body: '', headers: '{}', json: '{"source":"noctflow","status":"ok"}', command: '', operator: 'contains', value: '', path: '', provider: 'discord', webhook_url: '', bot_token: '', chat_id: '', message: '' } },
+        { id: '4', type: 'notify', position: { x: 200, y: 410 }, data: { label: 'Notify Ringkasan', nodeType: 'notify', url: '', method: 'GET', body: '', headers: '{}', command: '', operator: 'contains', value: '', path: '', provider: 'discord', webhook_url: '{{ $env.DISCORD_WEBHOOK }}', bot_token: '', chat_id: '', message: 'Sinkronisasi {{ $json.source }}: {{ $json.status }}' } }
+      ],
+      edges: [
+        { id: 'e1', source: '1', target: '2', source_handle: null },
+        { id: 'e2', source: '2', target: '3', source_handle: null },
+        { id: 'e3', source: '3', target: '4', source_handle: null }
+      ]
     }
   ];
 
@@ -79,6 +116,7 @@
   let selectedId = $state(null);
   let workflows = $state([]);
   let allExecutions = $state([]);
+  let liveLogs = $state([]);
   let credentials = $state([]);
   let dashboardStats = $state(null);
 
@@ -96,6 +134,17 @@
   let saveMenuOpen = $state(false);
   let saveAsOpen = $state(false);
   let saveAsName = $state('');
+  let importInputEl = $state(null);
+  let testInput = $state('{"pesan":"tes"}');
+  let testLoading = $state(false);
+  let testResult = $state(null);
+  let aiBuildOpen = $state(false);
+  let aiBuildPrompt = $state('');
+  let aiBuildBaseUrl = $state('https://api.openai.com/v1');
+  let aiBuildModel = $state('gpt-4o-mini');
+  let aiBuildCred = $state('');
+  let aiBuildLoading = $state(false);
+  let aiBuildError = $state('');
   let toast = $state(null);
   let toastTimer = null;
 
@@ -117,7 +166,10 @@
 
   const palette = [
     { type: 'trigger', label: 'Trigger', desc: 'Webhook masuk', color: '#f59e0b', icon: Zap },
+    { type: 'webhook', label: 'Webhook', desc: 'Endpoint /api/hooks/*', color: '#0ea5e9', icon: Webhook },
     { type: 'http_request', label: 'HTTP Request', desc: 'API, WA, TG, GitHub', color: '#38bdf8', icon: Send },
+    { type: 'notify', label: 'Notify', desc: 'Discord / Telegram', color: '#6366f1', icon: Bell },
+    { type: 'ai_agent', label: 'AI Agent', desc: 'OpenAI-compatible BYOK', color: '#64748b', icon: Cpu },
     { type: 'shell', label: 'Shell', desc: 'Eksekusi perintah (30s)', color: '#22c55e', icon: Terminal },
     { type: 'condition', label: 'Condition', desc: 'Cabang If / Else', color: '#a855f7', icon: GitBranch },
     { type: 'wait', label: 'Wait', desc: 'Tunda eksekusi (detik)', color: '#f97316', icon: Clock },
@@ -147,6 +199,20 @@
       await verifySession();
     }
     authReady = true;
+  });
+
+  $effect(() => {
+    if (nav !== 'executions' || !user || !token) return;
+    fetchLiveLogs();
+    const timer = setInterval(() => {
+      fetchLiveLogs();
+    }, 2000);
+    return () => clearInterval(timer);
+  });
+
+  $effect(() => {
+    selectedId;
+    testResult = null;
   });
 
   function showToast(msg, kind = 'success') {
@@ -285,7 +351,10 @@
   function miniNodeColor(n) {
     const t = n?.data?.nodeType;
     if (t === 'trigger') return '#f59e0b';
+    if (t === 'webhook') return '#0ea5e9';
     if (t === 'http_request') return '#38bdf8';
+    if (t === 'notify') return '#6366f1';
+    if (t === 'ai_agent') return '#64748b';
     if (t === 'shell') return '#22c55e';
     if (t === 'condition') return '#a855f7';
     if (t === 'wait') return '#f97316';
@@ -325,6 +394,42 @@
     setTimeout(() => (copiedCurl = false), 1500);
   }
 
+  async function fetchLiveLogs() {
+    try {
+      const res = await fetch(`${apiUrl}/api/executions/live-logs`, { headers: authHeaders() });
+      if (res.ok) liveLogs = await res.json();
+    } catch {}
+  }
+
+  function resetNodeErrors() {
+    nodes = nodes.map((n) =>
+      n.data?.hasError || n.data?.errorMessage
+        ? { ...n, data: { ...n.data, hasError: false, errorMessage: '' } }
+        : n
+    );
+  }
+
+  function applyNodeErrors(execLogs) {
+    if (!Array.isArray(execLogs)) return;
+    const errorMap = new Map();
+    for (const l of execLogs) {
+      const st = String(l?.status || '').toLowerCase();
+      if ((st === 'error' || st === 'failed') && l?.node_id) {
+        errorMap.set(String(l.node_id), String(l.output || 'Node gagal'));
+      }
+    }
+    nodes = nodes.map((n) => {
+      const errMsg = errorMap.get(String(n.id));
+      if (errMsg) {
+        return { ...n, data: { ...n.data, hasError: true, errorMessage: errMsg } };
+      }
+      if (n.data?.hasError || n.data?.errorMessage) {
+        return { ...n, data: { ...n.data, hasError: false, errorMessage: '' } };
+      }
+      return n;
+    });
+  }
+
   async function replayExecution(execId) {
     try {
       const res = await fetch(`${apiUrl}/api/executions/${execId}/replay`, {
@@ -332,11 +437,17 @@
         headers: authHeaders()
       });
       const data = await res.json();
-      if (!res.ok) return showToast(data.error || 'Gagal replay');
-      showToast(`Replay selesai (${data.status})`);
+      if (!res.ok) return showToast(data.error || 'Gagal replay', 'error');
+      if (savedId && data.workflow_id === savedId) {
+        resetNodeErrors();
+        const replayLogs = JSON.parse(data.logs_json || '[]');
+        logs = replayLogs;
+        applyNodeErrors(replayLogs);
+      }
+      showToast(`Replay selesai (${data.status})`, data.status === 'success' ? 'success' : 'error');
       await refreshAllData();
     } catch {
-      showToast('Gagal koneksi ke backend');
+      showToast('Gagal koneksi ke backend', 'error');
     }
   }
 
@@ -370,7 +481,7 @@
           id: n.id,
           type: n.data.nodeType,
           position: n.position,
-          data: n.data
+          data: { ...n.data, hasError: false, errorMessage: '' }
         }))
       ),
       edges_json: JSON.stringify(
@@ -379,8 +490,7 @@
           target: e.target,
           source_handle: e.sourceHandle || null
         }))
-      ),
-      active: 1
+      )
     };
   }
 
@@ -409,9 +519,11 @@
   function useTemplate(tpl) {
     savedId = null;
     workflowName = tpl.name;
+    wfCron = tpl.cron_expr || '';
+    wfInterval = Number(tpl.interval_secs) || 0;
     selectedId = null;
     logs = [];
-    nodes = tpl.nodes.map((n) => ({ id: n.id, type: 'noct', position: n.position, data: { ...n.data } }));
+    nodes = tpl.nodes.map((n) => ({ id: n.id, type: 'noct', position: n.position, data: { ...n.data, hasError: false, errorMessage: '' } }));
     edges = tpl.edges.map((e) => ({
       id: e.id,
       source: e.source,
@@ -422,38 +534,61 @@
     showToast(`Template "${tpl.name}" dimuat`);
   }
 
-  function openWorkflow(wf) {
-    savedId = wf.id;
-    workflowName = wf.name;
-    selectedId = null;
-    logs = [];
-    statusText = `Dibuka (${wf.id.slice(0, 8)})`;
-    statusKind = 'idle';
-
-    const rawNodes = JSON.parse(wf.nodes_json || '[]');
-    nodes = rawNodes.map((n, i) => ({
-      id: n.id,
+  function normalizeWorkflowNodes(rawNodes) {
+    return rawNodes.map((n, i) => ({
+      id: String(n.id || i + 1),
       type: 'noct',
-      position: n.position || { x: 200, y: 80 + i * 120 },
+      position: n.position && typeof n.position.x === 'number' && typeof n.position.y === 'number'
+        ? n.position
+        : { x: 200, y: 80 + i * 140 },
       data: {
-        label: n.data?.label || n.type,
-        nodeType: n.data?.nodeType || n.type,
+        ...n.data,
+        label: n.data?.label || n.type || 'Node',
+        nodeType: n.data?.nodeType || n.type || 'trigger',
         url: n.data?.url || '',
         method: n.data?.method || 'GET',
         body: n.data?.body || '',
         headers: n.data?.headers || '{}',
         command: n.data?.command || '',
         operator: n.data?.operator || 'contains',
-        value: n.data?.value || ''
+        value: n.data?.value || '',
+        path: n.data?.path || '',
+        provider: n.data?.provider || 'discord',
+        webhook_url: n.data?.webhook_url || '',
+        bot_token: n.data?.bot_token || '',
+        chat_id: n.data?.chat_id || '',
+        message: n.data?.message || '',
+        base_url: n.data?.base_url || 'https://api.openai.com/v1',
+        model: n.data?.model || 'gpt-4o-mini',
+        api_key: n.data?.api_key || '',
+        system_prompt: n.data?.system_prompt || '',
+        prompt: n.data?.prompt || '',
+        hasError: false,
+        errorMessage: ''
       }
     }));
+  }
+
+  function openWorkflow(wf) {
+    savedId = wf.id;
+    workflowName = wf.name;
+    wfActive = wf.active !== 0;
+    wfInterval = Number(wf.interval_secs) || 0;
+    wfCron = wf.cron_expr || '';
+    selectedId = null;
+    logs = [];
+    statusText = `Dibuka (${wf.id.slice(0, 8)})`;
+    statusKind = 'idle';
+
+    const rawNodes = JSON.parse(wf.nodes_json || '[]');
+    nodes = normalizeWorkflowNodes(rawNodes);
 
     const rawEdges = JSON.parse(wf.edges_json || '[]');
     edges = rawEdges.map((e, i) => ({
       id: e.id || `e-${e.source}-${e.target}-${i}`,
-      source: e.source,
-      target: e.target,
-      sourceHandle: e.source_handle || null
+      source: String(e.source),
+      target: String(e.target),
+      sourceHandle: e.source_handle || e.sourceHandle || null
     }));
     nav = 'editor';
   }
@@ -558,7 +693,31 @@
         id,
         type: 'noct',
         position,
-        data: { label, nodeType, url: '', method: 'GET', body: '', headers: '{}', command: '', operator: 'contains', value: '' }
+        data: {
+          label,
+          nodeType,
+          url: '',
+          method: 'GET',
+          body: '',
+          headers: '{}',
+          command: '',
+          operator: 'contains',
+          value: '',
+          path: nodeType === 'webhook' ? 'custom-hook' : '',
+          provider: 'discord',
+          webhook_url: '',
+          bot_token: '',
+          chat_id: '',
+          message: '',
+          base_url: 'https://api.openai.com/v1',
+          model: 'gpt-4o-mini',
+          api_key: '',
+          system_prompt: '',
+          prompt: '',
+          timeout_secs: nodeType === 'ai_agent' ? 30 : nodeType === 'shell' ? 30 : 15,
+          hasError: false,
+          errorMessage: ''
+        }
       }
     ];
     selectedId = id;
@@ -635,7 +794,25 @@
 
   function exportJson() {
     saveMenuOpen = false;
-    const blob = new Blob([JSON.stringify(buildPayload(), null, 2)], { type: 'application/json' });
+    const data = {
+      name: workflowName.trim() || 'Workflow Baru',
+      active: wfActive ? 1 : 0,
+      interval_secs: Number(wfInterval) || 0,
+      cron_expr: wfCron.trim(),
+      nodes: nodes.map((n) => ({
+        id: n.id,
+        type: n.data.nodeType,
+        position: n.position,
+        data: { ...n.data, hasError: false, errorMessage: '' }
+      })),
+      edges: edges.map((e) => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        source_handle: e.sourceHandle || null
+      }))
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${workflowName.toLowerCase().replace(/\s+/g, '-') || 'noctflow'}.json`;
@@ -644,7 +821,63 @@
     showToast('File JSON diunduh');
   }
 
+  function triggerImportJson() {
+    saveMenuOpen = false;
+    importInputEl?.click();
+  }
+
+  async function handleImportJson(e) {
+    const file = e.currentTarget?.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object') {
+        throw new Error('Struktur JSON tidak valid');
+      }
+      const rawNodes = Array.isArray(parsed.nodes)
+        ? parsed.nodes
+        : typeof parsed.nodes_json === 'string'
+          ? JSON.parse(parsed.nodes_json)
+          : null;
+      const rawEdges = Array.isArray(parsed.edges)
+        ? parsed.edges
+        : typeof parsed.edges_json === 'string'
+          ? JSON.parse(parsed.edges_json)
+          : [];
+      if (!Array.isArray(rawNodes)) {
+        throw new Error('Properti nodes harus berupa array');
+      }
+      if (!Array.isArray(rawEdges)) {
+        throw new Error('Properti edges harus berupa array');
+      }
+      workflowName = typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : workflowName;
+      wfActive = parsed.active === undefined ? true : Boolean(parsed.active);
+      wfInterval = Number(parsed.interval_secs) || 0;
+      wfCron = typeof parsed.cron_expr === 'string' ? parsed.cron_expr : '';
+      savedId = null;
+      selectedId = null;
+      logs = [];
+      nodes = normalizeWorkflowNodes(rawNodes);
+      edges = rawEdges.map((edge, i) => ({
+        id: edge.id || `e-${edge.source}-${edge.target}-${i}`,
+        source: String(edge.source),
+        target: String(edge.target),
+        sourceHandle: edge.source_handle || edge.sourceHandle || null
+      }));
+      statusText = 'Diimpor dari JSON';
+      statusKind = 'idle';
+      nav = 'editor';
+      showToast(`Workflow "${workflowName}" berhasil diimpor`);
+    } catch (err) {
+      showToast(err?.message || 'File JSON tidak valid', 'error');
+    } finally {
+      e.currentTarget.value = '';
+    }
+  }
+
   async function runWorkflow() {
+    resetNodeErrors();
     const ok = await saveWorkflow();
     if (!ok || !savedId) return;
 
@@ -663,12 +896,124 @@
       statusText = exec.status === 'success' ? `Selesai (${exec.duration_ms}ms)` : 'Gagal';
       statusKind = exec.status === 'success' ? 'success' : 'error';
       logs = JSON.parse(exec.logs_json || '[]');
+      applyNodeErrors(logs);
       await refreshAllData();
       showToast(exec.status === 'success' ? 'Eksekusi selesai' : 'Eksekusi gagal', exec.status === 'success' ? 'success' : 'error');
     } else {
       statusText = 'Error server';
       statusKind = 'error';
       showToast('Eksekusi gagal', 'error');
+    }
+  }
+
+  async function generateWorkflowWithAi(e) {
+    e.preventDefault();
+    aiBuildError = '';
+    if (!aiBuildPrompt.trim()) {
+      aiBuildError = 'Tulis instruksi workflow terlebih dahulu.';
+      return;
+    }
+    if (!aiBuildModel.trim()) {
+      aiBuildError = 'Model wajib diisi.';
+      return;
+    }
+    aiBuildLoading = true;
+    try {
+      const res = await fetch(`${apiUrl}/api/ai/generate-workflow`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          prompt: aiBuildPrompt.trim(),
+          base_url: aiBuildBaseUrl.trim() || 'https://api.openai.com/v1',
+          model: aiBuildModel.trim(),
+          credential_name: aiBuildCred.trim() || null
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        aiBuildError = data.error || 'Gagal generate workflow';
+        return;
+      }
+      if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) {
+        aiBuildError = 'Struktur workflow hasil AI tidak valid.';
+        return;
+      }
+      savedId = null;
+      selectedId = null;
+      logs = [];
+      workflowName = (data.name || 'Workflow AI').trim();
+      wfCron = typeof data.cron_expr === 'string' ? data.cron_expr : '';
+      nodes = normalizeWorkflowNodes(data.nodes);
+      edges = data.edges.map((edge, i) => ({
+        id: edge.id || `e-${edge.source}-${edge.target}-${i}`,
+        source: String(edge.source),
+        target: String(edge.target),
+        sourceHandle: edge.source_handle || edge.sourceHandle || null
+      }));
+      statusText = 'Dibuat dengan AI';
+      statusKind = 'success';
+      aiBuildOpen = false;
+      aiBuildPrompt = '';
+      nav = 'editor';
+      showToast(`Workflow "${workflowName}" dimuat dari AI`);
+    } catch {
+      aiBuildError = 'Gagal terhubung ke backend.';
+    } finally {
+      aiBuildLoading = false;
+    }
+  }
+
+  async function testSelectedNode() {
+    if (!selectedNode) return;
+    let parsedInput = {};
+    try {
+      parsedInput = testInput.trim() ? JSON.parse(testInput) : {};
+    } catch {
+      showToast('Mock JSON input tidak valid', 'error');
+      return;
+    }
+    testLoading = true;
+    testResult = null;
+    try {
+      const res = await fetch(`${apiUrl}/api/nodes/test`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          node: {
+            id: selectedNode.id,
+            type: selectedNode.data.nodeType,
+            data: { ...selectedNode.data, hasError: false, errorMessage: '' }
+          },
+          input: parsedInput
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        testResult = { status: 'error', duration_ms: 0, output: data.error || 'Gagal menguji node' };
+        return;
+      }
+      testResult = {
+        status: data.log?.status || 'ok',
+        duration_ms: data.duration_ms || 0,
+        output: data.log?.output || ''
+      };
+      const st = String(testResult.status).toLowerCase();
+      nodes = nodes.map((n) =>
+        n.id === selectedNode.id
+          ? {
+              ...n,
+              data: {
+                ...n.data,
+                hasError: st === 'error' || st === 'failed',
+                errorMessage: st === 'error' || st === 'failed' ? testResult.output : ''
+              }
+            }
+          : n
+      );
+    } catch {
+      testResult = { status: 'error', duration_ms: 0, output: 'Gagal koneksi ke backend' };
+    } finally {
+      testLoading = false;
     }
   }
 
@@ -726,21 +1071,23 @@
 <svelte:window onkeydown={handleCanvasKeydown} onclick={() => (saveMenuOpen = false)} />
 
 {#if !authReady}
-  <div class="h-screen flex items-center justify-center text-xs" style="background: var(--bg); color: var(--text-muted);">
-    Memuat sesi NoctFlow...
+  <div class="h-screen flex flex-col items-center justify-center gap-4" style="background: var(--bg); color: var(--text);">
+    <div class="noct-loader-logo">
+      <NoctLogo size="lg" />
+    </div>
+    <div class="noct-loader-track">
+      <div class="noct-loader-bar"></div>
+    </div>
   </div>
 {:else if !user}
   <div class="noct-auth-bg relative min-h-screen flex flex-col overflow-x-hidden" style="color: var(--text);">
     <NetBg {isDark} />
     <header
       class="relative z-10 h-14 px-5 sm:px-8 border-b flex items-center justify-between shrink-0"
-      style="border-color: var(--border); background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(8px);"
+      style="border-color: var(--border); background: color-mix(in srgb, var(--bg) 86%, transparent);"
     >
       <div class="flex items-center">
-        <span class="noct-logo">
-          <img src="/logo/siang.jpg" alt="NoctFlow" class="logo-light" />
-          <img src="/logo/gelap.jpg" alt="NoctFlow" class="logo-dark" />
-        </span>
+        <NoctLogo size="md" />
       </div>
 
       <button
@@ -755,7 +1102,7 @@
     </header>
 
     <main class="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-8">
-      <div class="noct-auth-panel w-full max-w-[1000px] rounded-2xl border overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-2xl">
+      <div class="noct-auth-panel noct-login-enter w-full max-w-[1000px] rounded-2xl border overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-2xl">
         <section
           class="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-between gap-7 lg:border-r"
           style="border-color: var(--border);"
@@ -880,6 +1227,8 @@
           </div>
 
           <form onsubmit={handleAuthSubmit} class="flex flex-col gap-3.5 text-xs">
+            {#key authTab}
+            <div class="noct-view-in flex flex-col gap-3.5">
             {#if authTab === 'register'}
               <div class="flex flex-col gap-1.5">
                 <span class="text-[11px] font-medium" style="color: var(--text-muted);">Nama lengkap</span>
@@ -956,6 +1305,8 @@
                 style="background: var(--bg); border-color: var(--border); color: var(--text);"
               />
             {/if}
+            </div>
+            {/key}
 
             {#if authError}
               <div
@@ -1054,18 +1405,8 @@
       style="background: var(--surface); border-color: var(--border);"
     >
       <div class="flex items-center gap-2.5 min-w-0">
-        <button onclick={() => (nav = 'dashboard')} class="flex items-center gap-2 cursor-pointer shrink-0">
-          <div
-            class="w-7 h-7 rounded-lg flex items-center justify-center border"
-            style="background: var(--surface); border-color: var(--border-strong); overflow: hidden;"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-              <path d="M5 17V7l7 10V7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle cx="18.5" cy="7.5" r="2.2" fill="currentColor"/>
-              <path d="M18.5 10v7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-            </svg>
-          </div>
-          <span class="font-semibold text-sm tracking-tight hidden sm:inline">NoctFlow</span>
+        <button onclick={() => (nav = 'dashboard')} class="flex items-center cursor-pointer shrink-0">
+          <NoctLogo size="sm" />
         </button>
 
         {#if nav === 'editor'}
@@ -1158,6 +1499,34 @@
         </button>
 
         {#if nav === 'editor'}
+          <input
+            type="file"
+            accept=".json,application/json"
+            bind:this={importInputEl}
+            onchange={handleImportJson}
+            class="hidden"
+          />
+          <button
+            type="button"
+            onclick={() => {
+              aiBuildError = '';
+              aiBuildOpen = true;
+            }}
+            class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg border cursor-pointer font-medium"
+            style="background: var(--surface); border-color: var(--border-strong); color: var(--text);"
+            title="Buat workflow dari instruksi AI"
+          >
+            <Cpu size={13} /> <span>AI Build</span>
+          </button>
+          <button
+            type="button"
+            onclick={triggerImportJson}
+            class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg border cursor-pointer font-medium"
+            style="background: var(--surface); border-color: var(--border); color: var(--text);"
+            title="Import JSON workflow"
+          >
+            <Upload size={13} /> <span>Import</span>
+          </button>
           <div class="relative flex" onclick={(e) => e.stopPropagation()} onkeydown={() => {}} role="group">
             <button
               onclick={saveWorkflow}
@@ -1185,6 +1554,9 @@
                 <button onclick={exportJson} class="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs cursor-pointer text-left">
                   <Download size={13} /> Export JSON
                 </button>
+                <button onclick={triggerImportJson} class="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs cursor-pointer text-left">
+                  <Upload size={13} /> Import JSON
+                </button>
               </div>
             {/if}
           </div>
@@ -1209,7 +1581,7 @@
           { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
           { id: 'editor', label: 'Editor', icon: Workflow },
           { id: 'workflows', label: 'Workflows', icon: ShieldCheck },
-          { id: 'templates', label: 'Templates', icon: Sparkles },
+          { id: 'templates', label: 'Templates', icon: Layers },
           { id: 'executions', label: 'Executions', icon: History },
           { id: 'credentials', label: 'Credentials', icon: KeyRound },
           { id: 'settings', label: 'Settings', icon: Settings }
@@ -1326,6 +1698,13 @@
                   style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
                 />
 
+                {#if selectedNode.data.hasError}
+                  <div class="flex items-start gap-2 px-2.5 py-2 rounded-lg border text-[11px]" style="background: rgba(220,38,38,0.08); border-color: rgba(220,38,38,0.35); color: #ef4444;">
+                    <AlertCircle size={13} class="shrink-0 mt-0.5" />
+                    <span class="break-all">{selectedNode.data.errorMessage || 'Eksekusi node gagal'}</span>
+                  </div>
+                {/if}
+
                 {#if selectedNode.data.nodeType === 'trigger'}
                   {#if webhookUrl}
                     <div class="flex gap-1.5">
@@ -1351,8 +1730,61 @@
                     <option value="DELETE">DELETE</option>
                   </select>
                   <input value={selectedNode.data.url} oninput={(e) => updateField('url', e.currentTarget.value)} placeholder="https://..." class="rounded-lg px-2.5 py-1.5 border" style="background: var(--surface-alt); border-color: var(--border);" />
-                  <textarea rows="2" placeholder="Authorization: Bearer ..." class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);" oninput={(e) => updateField('headers', e.currentTarget.value)}>{selectedNode.data.headers ?? "{}"}</textarea>
-                  <textarea value={selectedNode.data.body} oninput={(e) => updateField('body', e.currentTarget.value)} rows="2" placeholder={'Body (gunakan {{input}})'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);"></textarea>
+                  <textarea rows="2" placeholder={'Authorization: Bearer {{$env.TOKEN}}'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);" oninput={(e) => updateField('headers', e.currentTarget.value)}>{selectedNode.data.headers ?? "{}"}</textarea>
+                  <textarea value={selectedNode.data.body} oninput={(e) => updateField('body', e.currentTarget.value)} rows="2" placeholder={'Body (gunakan {{input}} / {{$env.KEY}})'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);"></textarea>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px]" style="color: var(--text-muted);">Timeout (detik, 1-60)</span>
+                    <input type="number" min="1" max="60" value={selectedNode.data.timeout_secs ?? 15} oninput={(e) => updateField('timeout_secs', Number(e.currentTarget.value) || 15)} class="w-16 rounded-lg px-2 py-1 border text-xs text-right" style="background: var(--surface-alt); border-color: var(--border);" />
+                  </div>
+                {/if}
+
+                {#if selectedNode.data.nodeType === 'webhook'}
+                  <label class="text-[10px]" style="color: var(--text-muted);">Custom Path (POST /api/hooks/path)</label>
+                  <input value={selectedNode.data.path || ''} oninput={(e) => updateField('path', e.currentTarget.value)} placeholder="order-masuk" class="rounded-lg px-2.5 py-1.5 border font-mono text-[11px]" style="background: var(--surface-alt); border-color: var(--border);" />
+                  {#if (selectedNode.data.path || '').trim()}
+                    <div class="flex gap-1.5">
+                      <input readonly value={`${apiUrl}/api/hooks/${selectedNode.data.path.trim().replace(/^\/+/, '')}`} class="flex-1 rounded-lg px-2 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);" />
+                      <button onclick={() => { navigator.clipboard.writeText(`${apiUrl}/api/hooks/${selectedNode.data.path.trim().replace(/^\/+/, '')}`); showToast('Webhook URL disalin'); }} class="px-2 rounded-lg border cursor-pointer" style="border-color: var(--border);">
+                        <Copy size={13} />
+                      </button>
+                    </div>
+                  {/if}
+                {/if}
+
+                {#if selectedNode.data.nodeType === 'notify'}
+                  <label class="text-[10px]" style="color: var(--text-muted);">Platform</label>
+                  <select value={selectedNode.data.provider || 'discord'} onchange={(e) => updateField('provider', e.currentTarget.value)} class="rounded-lg px-2.5 py-1.5 border" style="background: var(--surface-alt); border-color: var(--border);">
+                    <option value="discord">Discord Webhook</option>
+                    <option value="telegram">Telegram Bot</option>
+                  </select>
+                  {#if (selectedNode.data.provider || 'discord') === 'telegram'}
+                    <input value={selectedNode.data.bot_token || ''} oninput={(e) => updateField('bot_token', e.currentTarget.value)} placeholder={'Bot Token ({{ $env.TELEGRAM_TOKEN }})'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[11px]" style="background: var(--surface-alt); border-color: var(--border);" />
+                    <input value={selectedNode.data.chat_id || ''} oninput={(e) => updateField('chat_id', e.currentTarget.value)} placeholder={'Chat ID ({{ $env.TELEGRAM_CHAT_ID }})'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[11px]" style="background: var(--surface-alt); border-color: var(--border);" />
+                  {:else}
+                    <input value={selectedNode.data.webhook_url || ''} oninput={(e) => updateField('webhook_url', e.currentTarget.value)} placeholder={'Discord URL ({{ $env.DISCORD_WEBHOOK }})'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[11px]" style="background: var(--surface-alt); border-color: var(--border);" />
+                  {/if}
+                  <textarea value={selectedNode.data.message || ''} oninput={(e) => updateField('message', e.currentTarget.value)} rows="3" placeholder={'Pesan (dukung {{input}}, {{$json.field}}, {{$env.NAMA}})'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);"></textarea>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px]" style="color: var(--text-muted);">Timeout (detik, 1-60)</span>
+                    <input type="number" min="1" max="60" value={selectedNode.data.timeout_secs ?? 15} oninput={(e) => updateField('timeout_secs', Number(e.currentTarget.value) || 15)} class="w-16 rounded-lg px-2 py-1 border text-xs text-right" style="background: var(--surface-alt); border-color: var(--border);" />
+                  </div>
+                {/if}
+
+                {#if selectedNode.data.nodeType === 'ai_agent'}
+                  <span class="text-[10px]" style="color: var(--text-muted);">Base URL (OpenAI-compatible)</span>
+                  <input value={selectedNode.data.base_url || 'https://api.openai.com/v1'} oninput={(e) => updateField('base_url', e.currentTarget.value)} placeholder="https://api.openai.com/v1" class="rounded-lg px-2.5 py-1.5 border font-mono text-[11px]" style="background: var(--surface-alt); border-color: var(--border);" />
+                  <span class="text-[10px]" style="color: var(--text-muted);">Model</span>
+                  <input value={selectedNode.data.model || ''} oninput={(e) => updateField('model', e.currentTarget.value)} placeholder="gpt-4o-mini / llama-3.3-70b-versatile / qwen2.5:1.5b" class="rounded-lg px-2.5 py-1.5 border font-mono text-[11px]" style="background: var(--surface-alt); border-color: var(--border);" />
+                  <span class="text-[10px]" style="color: var(--text-muted);">API Key (gunakan {'{{ $env.NAMA }}'})</span>
+                  <input value={selectedNode.data.api_key || ''} oninput={(e) => updateField('api_key', e.currentTarget.value)} placeholder={'{{ $env.OPENAI_API_KEY }}'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[11px]" style="background: var(--surface-alt); border-color: var(--border);" />
+                  <span class="text-[10px]" style="color: var(--text-muted);">System Prompt</span>
+                  <textarea value={selectedNode.data.system_prompt || ''} oninput={(e) => updateField('system_prompt', e.currentTarget.value)} rows="2" placeholder="Instruksi peran asisten" class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);"></textarea>
+                  <span class="text-[10px]" style="color: var(--text-muted);">Prompt (dukung {'{{ $json.field }}'})</span>
+                  <textarea value={selectedNode.data.prompt || ''} oninput={(e) => updateField('prompt', e.currentTarget.value)} rows="3" placeholder={'Ringkas data ini: {{ $json.content }}'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);"></textarea>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px]" style="color: var(--text-muted);">Timeout (detik, 1-30)</span>
+                    <input type="number" min="1" max="30" value={selectedNode.data.timeout_secs ?? 30} oninput={(e) => updateField('timeout_secs', Math.min(30, Math.max(1, Number(e.currentTarget.value) || 30)))} class="w-16 rounded-lg px-2 py-1 border text-xs text-right" style="background: var(--surface-alt); border-color: var(--border);" />
+                  </div>
                 {/if}
 
                 {#if selectedNode.data.nodeType === 'wait'}
@@ -1365,7 +1797,7 @@
                   <textarea rows="4" value={selectedNode.data.json ?? '{}'} oninput={(e) => updateField('json', e.currentTarget.value)} placeholder={'{"status":"ok"}'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);"></textarea>
                 {/if}
 
-                {#if selectedNode.data.nodeType !== 'trigger'}
+                {#if selectedNode.data.nodeType !== 'trigger' && selectedNode.data.nodeType !== 'webhook'}
                   <div class="pt-2 mt-1 border-t flex flex-col gap-1.5" style="border-color: var(--border);">
                     <div class="grid grid-cols-2 gap-1.5">
                       <div>
@@ -1395,8 +1827,41 @@
                 {/if}
 
                 {#if selectedNode.data.nodeType === 'shell'}
-                  <textarea value={selectedNode.data.command} oninput={(e) => updateField('command', e.currentTarget.value)} rows="3" placeholder="Perintah (timeout 30s)" class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);"></textarea>
+                  <textarea value={selectedNode.data.command} oninput={(e) => updateField('command', e.currentTarget.value)} rows="3" placeholder={'Perintah (dukung {{$env.NAMA}})'} class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]" style="background: var(--surface-alt); border-color: var(--border);"></textarea>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px]" style="color: var(--text-muted);">Timeout (detik, 1-60)</span>
+                    <input type="number" min="1" max="60" value={selectedNode.data.timeout_secs ?? 30} oninput={(e) => updateField('timeout_secs', Number(e.currentTarget.value) || 30)} class="w-16 rounded-lg px-2 py-1 border text-xs text-right" style="background: var(--surface-alt); border-color: var(--border);" />
+                  </div>
                 {/if}
+
+                <div class="pt-2 mt-1 border-t flex flex-col gap-2" style="border-color: var(--border);">
+                  <span class="text-[10px] font-semibold uppercase tracking-widest" style="color: var(--text-dim);">Test 1 Node</span>
+                  <textarea
+                    rows="2"
+                    bind:value={testInput}
+                    placeholder={'{"pesan":"tes"}'}
+                    class="rounded-lg px-2.5 py-1.5 border font-mono text-[10px]"
+                    style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                  ></textarea>
+                  <button
+                    type="button"
+                    onclick={testSelectedNode}
+                    disabled={testLoading}
+                    class="flex items-center justify-center gap-1.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer disabled:opacity-50"
+                    style="background: var(--surface-alt); border-color: var(--border-strong); color: var(--text);"
+                  >
+                    <Play size={12} /> {testLoading ? 'Menguji...' : 'Test Node'}
+                  </button>
+                  {#if testResult}
+                    <div class="p-2 rounded-lg border text-[10px]" style="background: var(--surface-alt); border-color: {testResult.status === 'error' ? '#dc2626' : 'var(--border)'};">
+                      <div class="flex items-center justify-between mb-1 font-mono">
+                        <span class="uppercase" style="color: {testResult.status === 'error' ? '#ef4444' : '#22c55e'};">{testResult.status}</span>
+                        <span style="color: var(--text-dim);">{testResult.duration_ms}ms</span>
+                      </div>
+                      <pre class="whitespace-pre-wrap break-all font-mono max-h-32 overflow-y-auto" style="color: var(--text-muted);">{testResult.output}</pre>
+                    </div>
+                  {/if}
+                </div>
 
                 <button onclick={deleteSelected} class="flex items-center justify-center gap-1.5 py-2 rounded-lg border cursor-pointer hover:text-rose-500" style="background: var(--surface-alt); border-color: var(--border);">
                   <Trash2 size={13} /> Hapus Node
@@ -1434,7 +1899,7 @@
           </div>
         </aside>
       {:else if nav === 'dashboard'}
-        <div class="flex-1 p-6 overflow-y-auto flex flex-col gap-6">
+        <div class="noct-view-in flex-1 p-6 overflow-y-auto flex flex-col gap-6">
           <div class="flex items-center justify-between">
             <div>
               <h2 class="text-lg font-semibold">Dashboard</h2>
@@ -1460,7 +1925,7 @@
           </div>
         </div>
       {:else if nav === 'workflows'}
-        <div class="flex-1 p-6 overflow-y-auto flex flex-col gap-4">
+        <div class="noct-view-in flex-1 p-6 overflow-y-auto flex flex-col gap-4">
           <div class="flex items-center justify-between gap-3">
             <h2 class="text-lg font-semibold">Workflows</h2>
             <input bind:value={wfSearch} placeholder="Cari workflow..." class="rounded-lg px-3 py-1.5 text-xs border w-56" style="background: var(--surface); border-color: var(--border);" />
@@ -1481,7 +1946,7 @@
           </div>
         </div>
       {:else if nav === 'templates'}
-        <div class="flex-1 p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4 content-start">
+        <div class="noct-view-in flex-1 p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4 content-start">
           {#each TEMPLATES as tpl}
             <div class="p-5 rounded-xl border flex flex-col gap-3" style="background: var(--surface); border-color: var(--border);">
               <div class="text-sm font-semibold">{tpl.name}</div>
@@ -1493,8 +1958,25 @@
           {/each}
         </div>
       {:else if nav === 'executions'}
-        <div class="flex-1 p-6 overflow-y-auto flex flex-col gap-3">
-          <h2 class="text-lg font-semibold">Riwayat Eksekusi</h2>
+        <div class="noct-view-in flex-1 p-6 overflow-y-auto flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-semibold">Riwayat Eksekusi</h2>
+            <button
+              type="button"
+              onclick={fetchLiveLogs}
+              class="flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs cursor-pointer hover:opacity-80"
+              style="background: var(--surface); border-color: var(--border);"
+            >
+              <RefreshCw size={12} /> Muat Live Logs
+            </button>
+          </div>
+          {#if liveLogs.length > 0}
+            <div class="p-3 rounded-xl border font-mono text-[11px] max-h-40 overflow-y-auto whitespace-pre-wrap" style="background: var(--surface-alt); border-color: var(--border); color: var(--text-muted);">
+              {#each liveLogs as line}
+                <div>{line}</div>
+              {/each}
+            </div>
+          {/if}
           {#each allExecutions as ex}
             <div class="p-4 rounded-xl border flex flex-col gap-2" style="background: var(--surface); border-color: var(--border);">
               <div class="flex items-center justify-between text-xs">
@@ -1516,8 +1998,11 @@
           {/each}
         </div>
       {:else if nav === 'credentials'}
-        <div class="flex-1 p-6 overflow-y-auto flex flex-col gap-5 max-w-2xl">
-          <h2 class="text-lg font-semibold">Credentials</h2>
+        <div class="noct-view-in flex-1 p-6 overflow-y-auto flex flex-col gap-5 max-w-2xl">
+          <div>
+            <h2 class="text-lg font-semibold">Credentials</h2>
+            <p class="text-xs mt-1" style="color: var(--text-muted);">Gunakan <code class="px-1 py-0.5 rounded border" style="background: var(--surface-alt); border-color: var(--border);">{'{{ $env.NAMA }}'}</code> di node agar secret tidak ikut terekspos saat export JSON.</p>
+          </div>
           <form onsubmit={addCredential} class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input bind:value={credName} placeholder="Nama token" required class="rounded-lg px-3 py-2 text-xs border" style="background: var(--surface); border-color: var(--border);" />
             <input bind:value={credService} placeholder="Layanan" required class="rounded-lg px-3 py-2 text-xs border" style="background: var(--surface); border-color: var(--border);" />
@@ -1539,7 +2024,7 @@
           </div>
         </div>
       {:else}
-        <div class="flex-1 p-6 overflow-y-auto flex flex-col gap-5 max-w-xl">
+        <div class="noct-view-in flex-1 p-6 overflow-y-auto flex flex-col gap-5 max-w-xl">
           <h2 class="text-lg font-semibold">Pengaturan</h2>
           <div class="p-4 rounded-xl border flex flex-col gap-3 text-xs" style="background: var(--surface); border-color: var(--border);">
             <div class="font-medium">Akun: {user.name} ({user.email})</div>
@@ -1564,9 +2049,75 @@
       {/if}
     </div>
 
+    {#if aiBuildOpen}
+      <div class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+        <form onsubmit={generateWorkflowWithAi} class="noct-pop w-full max-w-lg rounded-2xl border p-5 flex flex-col gap-3" style="background: var(--surface); border-color: var(--border-strong); color: var(--text);">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <Cpu size={15} style="color: var(--text-muted);" />
+              <span class="text-sm font-semibold">AI Build Workflow</span>
+            </div>
+            <button type="button" onclick={() => (aiBuildOpen = false)} class="cursor-pointer" style="color: var(--text-muted);">
+              <X size={15} />
+            </button>
+          </div>
+          <p class="text-[11px]" style="color: var(--text-muted);">
+            Jelaskan alur yang diinginkan. API key diambil langsung dari tabel credentials terenkripsi di backend.
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div class="flex flex-col gap-1">
+              <span class="text-[10px]" style="color: var(--text-muted);">Credential (BYOK)</span>
+              <select bind:value={aiBuildCred} class="rounded-lg px-2.5 py-1.5 border outline-none" style="background: var(--surface-alt); border-color: var(--border); color: var(--text);">
+                <option value="">Tanpa key (Ollama lokal)</option>
+                {#each credentials as cr}
+                  <option value={cr.name}>{cr.name} ({cr.service})</option>
+                {/each}
+              </select>
+            </div>
+            <div class="flex flex-col gap-1">
+              <span class="text-[10px]" style="color: var(--text-muted);">Model</span>
+              <input bind:value={aiBuildModel} placeholder="gpt-4o-mini" required class="rounded-lg px-2.5 py-1.5 border font-mono text-[11px] outline-none" style="background: var(--surface-alt); border-color: var(--border); color: var(--text);" />
+            </div>
+          </div>
+          <div class="flex flex-col gap-1 text-xs">
+            <span class="text-[10px]" style="color: var(--text-muted);">Base URL (OpenAI-compatible)</span>
+            <input bind:value={aiBuildBaseUrl} placeholder="https://api.openai.com/v1" class="rounded-lg px-2.5 py-1.5 border font-mono text-[11px] outline-none" style="background: var(--surface-alt); border-color: var(--border); color: var(--text);" />
+          </div>
+          <div class="flex flex-col gap-1 text-xs">
+            <span class="text-[10px]" style="color: var(--text-muted);">Instruksi workflow</span>
+            <textarea
+              bind:value={aiBuildPrompt}
+              rows="3"
+              placeholder="Contoh: tiap jam 9 pagi cek uptime server, kalau gagal kirim alert ke Discord"
+              class="rounded-lg px-2.5 py-2 border text-xs outline-none resize-none"
+              style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+            ></textarea>
+          </div>
+          <div class="min-h-[18px] text-[11px]">
+            {#if aiBuildError}
+              <span class="text-rose-500 flex items-center gap-1.5"><AlertCircle size={12} class="shrink-0" /> {aiBuildError}</span>
+            {:else if aiBuildLoading}
+              <div class="flex items-center gap-2" style="color: var(--text-muted);">
+                <div class="noct-loader-track" style="width: 72px;">
+                  <div class="noct-loader-bar"></div>
+                </div>
+                <span>Menyusun node dan edge...</span>
+              </div>
+            {/if}
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" onclick={() => (aiBuildOpen = false)} disabled={aiBuildLoading} class="px-3 py-1.5 text-xs rounded-lg border cursor-pointer disabled:opacity-50" style="border-color: var(--border); color: var(--text-muted);">Batal</button>
+            <button type="submit" disabled={aiBuildLoading} class="px-3.5 py-1.5 text-xs rounded-lg font-semibold cursor-pointer disabled:opacity-60" style="background: var(--accent); color: var(--accent-text);">
+              {aiBuildLoading ? 'Memproses...' : 'Generate'}
+            </button>
+          </div>
+        </form>
+      </div>
+    {/if}
+
     {#if saveAsOpen}
       <div class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-        <div class="w-full max-w-sm rounded-2xl border p-5 flex flex-col gap-3" style="background: var(--surface); border-color: var(--border);">
+        <div class="noct-pop w-full max-w-sm rounded-2xl border p-5 flex flex-col gap-3" style="background: var(--surface); border-color: var(--border);">
           <div class="flex items-center justify-between">
             <span class="text-sm font-semibold">Simpan sebagai</span>
             <button onclick={() => (saveAsOpen = false)} class="cursor-pointer"><X size={15} /></button>
@@ -1590,8 +2141,8 @@
 {/if}
 
 {#if confirmDeleteId}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(4px);">
-    <div class="w-full max-w-sm rounded-xl border p-5" style="background: var(--surface); border-color: var(--border-strong); color: var(--text);">
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0, 0, 0, 0.65);">
+    <div class="noct-pop w-full max-w-sm rounded-xl border p-5" style="background: var(--surface); border-color: var(--border-strong); color: var(--text);">
       <h3 class="text-sm font-semibold">Hapus workflow?</h3>
       <p class="mt-1.5 text-xs" style="color: var(--text-muted);">Data workflow ini bakal dihapus permanen dan tidak bisa dikembalikan.</p>
       <div class="mt-5 flex justify-end gap-2">

@@ -1,6 +1,6 @@
 <script>
   import { Handle, Position } from '@xyflow/svelte';
-  import { Zap, Terminal, GitBranch, Send } from 'lucide-svelte';
+  import { Zap, Terminal, GitBranch, Send, Clock, Braces, Webhook, Bell, Cpu, AlertCircle } from 'lucide-svelte';
 
   let { data, selected } = $props();
 
@@ -33,15 +33,33 @@
   let subtitle = $derived.by(() => {
     if (data.nodeType === 'http_request') return service || data.method || 'http';
     if (data.nodeType === 'condition') return data.operator || 'contains';
+    if (data.nodeType === 'wait') return `${data.seconds || 1}s`;
+    if (data.nodeType === 'set') return 'json';
+    if (data.nodeType === 'webhook') return data.path ? `/hooks/${String(data.path).replace(/^\/+/, '')}` : 'webhook';
+    if (data.nodeType === 'notify') return data.provider || 'discord';
+    if (data.nodeType === 'ai_agent') return data.model || 'ai_agent';
     return data.nodeType;
   });
+
+  let hasError = $derived(Boolean(data.hasError));
 </script>
 
 <div
-  class="min-w-[180px] px-3 py-2.5 rounded-xl border transition-all flex items-center gap-2.5"
-  style="background: var(--surface); color: var(--text); border-color: {selected ? 'var(--accent)' : 'var(--border)'}; box-shadow: {selected ? '0 0 0 1px var(--accent)' : '0 2px 10px rgba(0,0,0,0.08)'};"
+  class="relative min-w-[180px] px-3 py-2.5 rounded-xl border flex items-center gap-2.5"
+  style="background: var(--surface); color: var(--text); border-color: {hasError ? '#dc2626' : selected ? 'var(--accent)' : 'var(--border)'}; box-shadow: {hasError ? '0 0 0 1px #dc2626' : selected ? '0 0 0 1px var(--accent)' : '0 2px 10px rgba(0,0,0,0.08)'}; transition: border-color 180ms ease, opacity 180ms ease;"
 >
   <Handle type="target" position={Position.Top} />
+
+  {#if hasError}
+    <div
+      class="absolute -top-2.5 -right-2.5 px-1.5 py-0.5 rounded-full border flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wide"
+      style="background: #991b1b; color: #fef2f2; border-color: #dc2626;"
+      title={data.errorMessage || 'Eksekusi node gagal'}
+    >
+      <AlertCircle size={10} />
+      <span>Error</span>
+    </div>
+  {/if}
 
   <div
     class="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0"
@@ -53,6 +71,16 @@
       <Terminal size={15} class="text-[#22c55e]" />
     {:else if data.nodeType === 'condition'}
       <GitBranch size={15} class="text-[#a855f7]" />
+    {:else if data.nodeType === 'wait'}
+      <Clock size={15} class="text-[#f97316]" />
+    {:else if data.nodeType === 'set'}
+      <Braces size={15} class="text-[#14b8a6]" />
+    {:else if data.nodeType === 'webhook'}
+      <Webhook size={15} class="text-[#0ea5e9]" />
+    {:else if data.nodeType === 'notify'}
+      <Bell size={15} class="text-[#6366f1]" />
+    {:else if data.nodeType === 'ai_agent'}
+      <Cpu size={15} class="text-[#64748b]" />
     {:else if service === 'whatsapp'}
       <svg width="16" height="16" viewBox="0 0 24 24" fill="#25D366">
         <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.79 14.07c-.24.68-1.41 1.3-1.94 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.38-.14-.2-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1.01-2.41.27-.29.58-.36.77-.36h.55c.18 0 .42-.07.66.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.2-.14.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.12.59.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.29 2.33 1.44.29.14.46.12.63-.07.17-.2.72-.84.91-1.13.19-.29.39-.24.65-.14.27.1 1.69.8 1.98.94.29.14.48.22.55.34.07.12.07.7-.17 1.38z"/>
@@ -86,7 +114,21 @@
     <span class="absolute -bottom-5 text-[9px] font-semibold text-rose-500" style="left: 68%;">F</span>
     <Handle id="true" type="source" position={Position.Bottom} style="left: 30%;" />
     <Handle id="false" type="source" position={Position.Bottom} style="left: 70%;" />
+  {:else if data.nodeType === 'trigger' || data.nodeType === 'webhook'}
+    <Handle type="source" position={Position.Bottom} />
   {:else}
     <Handle type="source" position={Position.Bottom} />
+    <span
+      class="absolute -right-7 text-[8px] font-mono uppercase tracking-wider select-none"
+      style="top: calc(50% - 6px); color: #dc2626;"
+    >
+      err
+    </span>
+    <Handle
+      id="error"
+      type="source"
+      position={Position.Right}
+      style="border-color: #dc2626 !important;"
+    />
   {/if}
 </div>

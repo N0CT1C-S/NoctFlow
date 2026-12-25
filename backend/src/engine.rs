@@ -54,7 +54,17 @@ fn lookup_path<'a>(ctx: &'a Value, path: &str) -> Option<&'a Value> {
     Some(cur)
 }
 
-fn render_template(tpl: &str, ctx: &Value) -> String {
+const MAX_OUTPUT_CHARS: usize = 4000;
+
+fn truncate_output(s: String) -> String {
+    if s.chars().count() <= MAX_OUTPUT_CHARS {
+        return s;
+    }
+    let truncated: String = s.chars().take(MAX_OUTPUT_CHARS).collect();
+    format!("{}\n... [terpotong, >{} karakter]", truncated, MAX_OUTPUT_CHARS)
+}
+
+fn render_template(tpl: &str, ctx: &Value, env: &HashMap<String, String>) -> String {
     let parsed_buf;
     let effective = match ctx {
         Value::String(raw) => {
@@ -68,7 +78,7 @@ fn render_template(tpl: &str, ctx: &Value) -> String {
         _ => ctx,
     };
 
-    let mut out = tpl.replace("{{input}}", &value_to_string(ctx));
+    let out = tpl.replace("{{input}}", &value_to_string(ctx));
     let mut result = String::with_capacity(out.len());
     let mut rest = out.as_str();
 
@@ -77,7 +87,12 @@ fn render_template(tpl: &str, ctx: &Value) -> String {
         let after_start = &rest[start + 2..];
         if let Some(end) = after_start.find("}}") {
             let expr = after_start[..end].trim();
-            if let Some(path) = expr.strip_prefix("$json.") {
+            if let Some(env_key) = expr.strip_prefix("$env.") {
+                let k = env_key.trim();
+                if let Some(val) = env.get(k) {
+                    result.push_str(val);
+                }
+            } else if let Some(path) = expr.strip_prefix("$json.") {
                 if let Some(found) = lookup_path(effective, path.trim()) {
                     result.push_str(&value_to_string(found));
                 }
@@ -96,7 +111,6 @@ fn render_template(tpl: &str, ctx: &Value) -> String {
         }
     }
     result.push_str(rest);
-    out.clear();
     result
 }
 
@@ -113,7 +127,382 @@ fn eval_condition(op: &str, expected: &str, ctx: &Value) -> bool {
     }
 }
 
-pub async fn run_workflow(nodes_json: &str, edges_json: &str, input: Value) -> (String, Vec<NodeLog>) {
+pub async fn call_chat_completions(
+    client: &reqwest::Client,
+    base_url: &str,
+    model: &str,
+    api_key: &str,
+    system_prompt: &str,
+    user_prompt: &str,
+    timeout_secs: u64,
+) -> Result<String, String> {
+    let base = base_url.trim().trim_end_matches('/');
+    if base.is_empty() {
+        return Err("base_url tidak boleh kosong".to_string());
+    }
+    if model.trim().is_empty() {
+        return Err("model tidak boleh kosong".to_string());
+    }
+    if user_prompt.trim().is_empty() {
+        return Err("prompt tidak boleh kosong".to_string());
+    }
+
+    let endpoint = format!("{}/chat/completions", base);
+    let mut messages = Vec::new();
+    if !system_prompt.trim().is_empty() {
+        messages.push(json!({ "role": "system", "content": system_prompt.trim() }));
+    }
+    messages.push(json!({ "role": "user", "content": user_prompt }));
+
+    let mut req = client.post(&endpoint).json(&json!({
+        "model": model.trim(),
+        "messages": messages
+    }));
+    if !api_key.trim().is_empty() {
+        req = req.bearer_auth(api_key.trim());
+    }
+
+    let clamped = timeout_secs.clamp(1, 30);
+    match timeout(Duration::from_secs(clamped), req.send()).await {
+        Ok(Ok(resp)) => {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            if !status.is_success() {
+                return Err(truncate_output(format!("AI HTTP {}: {}", status.as_u16(), text)));
+            }
+            let parsed: Value = serde_json::from_str(&text)
+                .map_err(|e| format!("Respons AI bukan JSON valid: {}", e))?;
+            let content = parsed
+                .get("choices")
+                .and_then(|c| c.as_array())
+                .and_then(|arr| arr.first())
+                .and_then(|first| first.get("message"))
+                .and_then(|m| m.get("content"))
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| "Respons AI tidak memiliki choices[0].message.content".to_string())?;
+            Ok(truncate_output(content.to_string()))
+        }
+        Ok(Err(e)) => Err(e.to_string()),
+        Err(_) => Err(format!("AI timeout ({} detik)", clamped)),
+    }
+}
+
+async fn execute_node(
+    node: &NodeItem,
+    context: &Value,
+    client: &reqwest::Client,
+    env: &HashMap<String, String>,
+) -> Result<Value, String> {
+    let max_retries = node.data.get("retries").and_then(|v| v.as_u64()).unwrap_or(0).min(5);
+    let retry_delay_ms = node.data.get("retry_delay_ms").and_then(|v| v.as_u64()).unwrap_or(1000).min(10000);
+
+    let mut attempt = 0u64;
+    loop {
+        let step_res: Result<Value, String> = match node.node_type.as_str() {
+            "webhook" | "trigger" => Ok(context.clone()),
+            "ai_agent" => {
+                let raw_base = node
+                    .data
+                    .get("base_url")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("https://api.openai.com/v1");
+                let base_url = render_template(raw_base, context, env);
+                let raw_model = node
+                    .data
+                    .get("model")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("gpt-4o-mini");
+                let model = render_template(raw_model, context, env);
+                let raw_key = node.data.get("api_key").and_then(|v| v.as_str()).unwrap_or("");
+                let api_key = render_template(raw_key, context, env);
+                let raw_sys = node.data.get("system_prompt").and_then(|v| v.as_str()).unwrap_or("");
+                let system_prompt = render_template(raw_sys, context, env);
+                let raw_prompt = node.data.get("prompt").and_then(|v| v.as_str()).unwrap_or("");
+                let prompt = render_template(raw_prompt, context, env);
+                let timeout_secs = node
+                    .data
+                    .get("timeout_secs")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(30)
+                    .clamp(1, 30);
+
+                match call_chat_completions(
+                    client,
+                    &base_url,
+                    &model,
+                    &api_key,
+                    &system_prompt,
+                    &prompt,
+                    timeout_secs,
+                )
+                .await
+                {
+                    Ok(content) => Ok(json!({
+                        "content": content,
+                        "model": model
+                    })),
+                    Err(err) => Err(err),
+                }
+            }
+            "notify" => {
+                let timeout_secs = node
+                    .data
+                    .get("timeout_secs")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(15)
+                    .clamp(1, 60);
+                let provider = node
+                    .data
+                    .get("provider")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("discord")
+                    .to_lowercase();
+                let raw_message = node.data.get("message").and_then(|v| v.as_str()).unwrap_or("");
+                let message = render_template(raw_message, context, env);
+                if message.trim().is_empty() {
+                    Err("Pesan notifikasi tidak boleh kosong".to_string())
+                } else if provider == "telegram" {
+                    let raw_token = node.data.get("bot_token").and_then(|v| v.as_str()).unwrap_or("");
+                    let raw_chat = node.data.get("chat_id").and_then(|v| v.as_str()).unwrap_or("");
+                    let bot_token = render_template(raw_token, context, env);
+                    let chat_id = render_template(raw_chat, context, env);
+                    if bot_token.trim().is_empty() || chat_id.trim().is_empty() {
+                        Err("Bot token dan chat_id Telegram wajib diisi".to_string())
+                    } else {
+                        let url = format!("https://api.telegram.org/bot{}/sendMessage", bot_token.trim());
+                        let fut = client
+                            .post(&url)
+                            .json(&json!({ "chat_id": chat_id.trim(), "text": message }))
+                            .send();
+                        match timeout(Duration::from_secs(timeout_secs), fut).await {
+                            Ok(Ok(resp)) => {
+                                let status = resp.status();
+                                let text = truncate_output(resp.text().await.unwrap_or_default());
+                                if status.is_success() {
+                                    Ok(serde_json::from_str::<Value>(&text).unwrap_or_else(|_| json!(text)))
+                                } else {
+                                    Err(format!("Telegram {}: {}", status.as_u16(), text))
+                                }
+                            }
+                            Ok(Err(e)) => Err(e.to_string()),
+                            Err(_) => Err(format!("Telegram timeout ({} detik)", timeout_secs)),
+                        }
+                    }
+                } else {
+                    let raw_url = node.data.get("webhook_url").and_then(|v| v.as_str()).unwrap_or("");
+                    let webhook_url = render_template(raw_url, context, env);
+                    if webhook_url.trim().is_empty() {
+                        Err("Webhook URL Discord wajib diisi".to_string())
+                    } else {
+                        let fut = client
+                            .post(webhook_url.trim())
+                            .json(&json!({ "content": message }))
+                            .send();
+                        match timeout(Duration::from_secs(timeout_secs), fut).await {
+                            Ok(Ok(resp)) => {
+                                let status = resp.status();
+                                let text = truncate_output(resp.text().await.unwrap_or_default());
+                                if status.is_success() {
+                                    Ok(json!({ "ok": true, "provider": "discord", "status": status.as_u16() }))
+                                } else {
+                                    Err(format!("Discord {}: {}", status.as_u16(), text))
+                                }
+                            }
+                            Ok(Err(e)) => Err(e.to_string()),
+                            Err(_) => Err(format!("Discord timeout ({} detik)", timeout_secs)),
+                        }
+                    }
+                }
+            }
+            "wait" => {
+                let secs = node.data.get("seconds").and_then(|v| v.as_u64()).unwrap_or(1).min(60);
+                tokio::time::sleep(Duration::from_secs(secs)).await;
+                Ok(context.clone())
+            }
+            "set" => {
+                let raw_json = node.data.get("json").and_then(|v| v.as_str()).unwrap_or("{}");
+                let rendered = render_template(raw_json, context, env);
+                match serde_json::from_str::<Value>(&rendered) {
+                    Ok(Value::Object(patch)) => {
+                        let mut base = match context.clone() {
+                            Value::Object(m) => m,
+                            _ => serde_json::Map::new(),
+                        };
+                        for (k, v) in patch {
+                            base.insert(k, v);
+                        }
+                        Ok(Value::Object(base))
+                    }
+                    Ok(other) => Ok(other),
+                    Err(e) => Err(format!("JSON Set tidak valid: {}", e)),
+                }
+            }
+            "http_request" => {
+                let timeout_secs = node
+                    .data
+                    .get("timeout_secs")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(15)
+                    .clamp(1, 60);
+                let raw_url = node.data.get("url").and_then(|v| v.as_str()).unwrap_or("");
+                let url = render_template(raw_url, context, env);
+                if url.trim().is_empty() {
+                    Err("URL tidak boleh kosong".to_string())
+                } else {
+                    let method = node
+                        .data
+                        .get("method")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("GET")
+                        .to_uppercase();
+
+                    let mut req = match method.as_str() {
+                        "POST" => {
+                            let body = node.data.get("body").and_then(|v| v.as_str()).unwrap_or("");
+                            client.post(&url).body(render_template(body, context, env))
+                        }
+                        "PUT" => {
+                            let body = node.data.get("body").and_then(|v| v.as_str()).unwrap_or("");
+                            client.put(&url).body(render_template(body, context, env))
+                        }
+                        "DELETE" => client.delete(&url),
+                        _ => client.get(&url),
+                    };
+
+                    if let Some(hdr_str) = node.data.get("headers").and_then(|v| v.as_str()) {
+                        let rendered_hdr = render_template(hdr_str, context, env);
+                        if let Ok(map) = serde_json::from_str::<HashMap<String, String>>(&rendered_hdr) {
+                            let mut hmap = HeaderMap::new();
+                            for (k, v) in map {
+                                if let (Ok(hn), Ok(hv)) = (
+                                    HeaderName::from_bytes(k.as_bytes()),
+                                    HeaderValue::from_str(&v),
+                                ) {
+                                    hmap.insert(hn, hv);
+                                }
+                            }
+                            req = req.headers(hmap);
+                        }
+                    }
+
+                    match timeout(Duration::from_secs(timeout_secs), req.send()).await {
+                        Ok(Ok(resp)) => {
+                            let status = resp.status();
+                            let text = truncate_output(resp.text().await.unwrap_or_default());
+                            if status.is_success() {
+                                let val = serde_json::from_str::<Value>(&text).unwrap_or_else(|_| json!(text));
+                                Ok(val)
+                            } else {
+                                Err(format!("HTTP {}: {}", status.as_u16(), text))
+                            }
+                        }
+                        Ok(Err(e)) => Err(e.to_string()),
+                        Err(_) => Err(format!("HTTP timeout ({} detik)", timeout_secs)),
+                    }
+                }
+            }
+            "shell" => {
+                let timeout_secs = node
+                    .data
+                    .get("timeout_secs")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(30)
+                    .clamp(1, 60);
+                let raw_cmd = node.data.get("command").and_then(|v| v.as_str()).unwrap_or("");
+                let cmd = render_template(raw_cmd, context, env);
+                let lower = cmd.to_lowercase();
+                let blocked = [
+                    "rm -rf /",
+                    "rm -fr /",
+                    "mkfs",
+                    "shutdown",
+                    "reboot",
+                    "poweroff",
+                    "halt",
+                    ":(){",
+                    "dd if=",
+                ];
+                if cmd.trim().is_empty() {
+                    Err("Command tidak boleh kosong".to_string())
+                } else if blocked.iter().any(|&b| lower.contains(b)) {
+                    Err("Command diblokir demi keamanan".to_string())
+                } else {
+                    match timeout(
+                        Duration::from_secs(timeout_secs),
+                        Command::new("sh").arg("-c").arg(&cmd).output(),
+                    )
+                    .await
+                    {
+                        Ok(Ok(out)) => {
+                            let stdout = truncate_output(String::from_utf8_lossy(&out.stdout).trim().to_string());
+                            let stderr = truncate_output(String::from_utf8_lossy(&out.stderr).trim().to_string());
+                            if out.status.success() {
+                                Ok(json!(stdout))
+                            } else {
+                                Err(truncate_output(format!("{} {}", stdout, stderr).trim().to_string()))
+                            }
+                        }
+                        Ok(Err(e)) => Err(e.to_string()),
+                        Err(_) => Err(format!("Command timeout ({} detik)", timeout_secs)),
+                    }
+                }
+            }
+            _ => Ok(context.clone()),
+        };
+
+        if step_res.is_ok() || attempt >= max_retries {
+            break step_res;
+        }
+        attempt += 1;
+        tokio::time::sleep(Duration::from_millis(retry_delay_ms)).await;
+    }
+}
+
+pub async fn run_single_node(
+    node: NodeItem,
+    input: Value,
+    env: &HashMap<String, String>,
+) -> NodeLog {
+    if node.node_type == "condition" {
+        let op = node.data.get("operator").and_then(|v| v.as_str()).unwrap_or("contains");
+        let val = node.data.get("value").and_then(|v| v.as_str()).unwrap_or("");
+        let resolved_val = render_template(val, &input, env);
+        let matched = eval_condition(op, &resolved_val, &input);
+        return NodeLog {
+            node_id: node.id,
+            node_type: node.node_type,
+            status: if matched { "true".to_string() } else { "false".to_string() },
+            output: truncate_output(input.to_string()),
+        };
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .build()
+        .unwrap_or_default();
+
+    match execute_node(&node, &input, &client, env).await {
+        Ok(out) => NodeLog {
+            node_id: node.id,
+            node_type: node.node_type,
+            status: "ok".to_string(),
+            output: truncate_output(out.to_string()),
+        },
+        Err(err) => NodeLog {
+            node_id: node.id,
+            node_type: node.node_type,
+            status: "error".to_string(),
+            output: truncate_output(err),
+        },
+    }
+}
+
+pub async fn run_workflow(
+    nodes_json: &str,
+    edges_json: &str,
+    input: Value,
+    env: &HashMap<String, String>,
+) -> (String, Vec<NodeLog>) {
     let nodes: Vec<NodeItem> = match serde_json::from_str(nodes_json) {
         Ok(v) => v,
         Err(e) => {
@@ -134,7 +523,7 @@ pub async fn run_workflow(nodes_json: &str, edges_json: &str, input: Value) -> (
 
     let mut queue: VecDeque<(String, Value)> = VecDeque::new();
     for n in &nodes {
-        if n.node_type == "trigger" {
+        if n.node_type == "trigger" || n.node_type == "webhook" {
             queue.push_back((n.id.clone(), input.clone()));
         }
     }
@@ -145,12 +534,13 @@ pub async fn run_workflow(nodes_json: &str, edges_json: &str, input: Value) -> (
     }
 
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(60))
         .build()
         .unwrap_or_default();
 
     let mut logs: Vec<NodeLog> = Vec::new();
     let mut steps = 0usize;
+    let mut had_unhandled_error = false;
 
     while let Some((node_id, context)) = queue.pop_front() {
         steps += 1;
@@ -171,13 +561,14 @@ pub async fn run_workflow(nodes_json: &str, edges_json: &str, input: Value) -> (
         if node.node_type == "condition" {
             let op = node.data.get("operator").and_then(|v| v.as_str()).unwrap_or("contains");
             let val = node.data.get("value").and_then(|v| v.as_str()).unwrap_or("");
-            let matched = eval_condition(op, val, &context);
+            let resolved_val = render_template(val, &context, env);
+            let matched = eval_condition(op, &resolved_val, &context);
             let branch = if matched { "true" } else { "false" };
             logs.push(NodeLog {
                 node_id: node.id.clone(),
                 node_type: node.node_type.clone(),
                 status: branch.to_string(),
-                output: context.to_string(),
+                output: truncate_output(context.to_string()),
             });
             for edge in edges.iter().filter(|e| e.source == node.id) {
                 let h = edge.source_handle.as_deref().unwrap_or("true");
@@ -188,140 +579,8 @@ pub async fn run_workflow(nodes_json: &str, edges_json: &str, input: Value) -> (
             continue;
         }
 
-        let max_retries = node.data.get("retries").and_then(|v| v.as_u64()).unwrap_or(0).min(5);
-        let retry_delay_ms = node.data.get("retry_delay_ms").and_then(|v| v.as_u64()).unwrap_or(1000).min(10000);
         let continue_on_fail = node.data.get("continue_on_fail").and_then(|v| v.as_bool()).unwrap_or(false);
-
-        let mut attempt = 0u64;
-        let result: Result<Value, String> = loop {
-            let step_res: Result<Value, String> = match node.node_type.as_str() {
-            "wait" => {
-                let secs = node.data.get("seconds").and_then(|v| v.as_u64()).unwrap_or(1).min(60);
-                tokio::time::sleep(Duration::from_secs(secs)).await;
-                Ok(context.clone())
-            }
-            "set" => {
-                let raw_json = node.data.get("json").and_then(|v| v.as_str()).unwrap_or("{}");
-                let rendered = render_template(raw_json, &context);
-                match serde_json::from_str::<Value>(&rendered) {
-                    Ok(Value::Object(patch)) => {
-                        let mut base = match context.clone() {
-                            Value::Object(m) => m,
-                            _ => serde_json::Map::new(),
-                        };
-                        for (k, v) in patch {
-                            base.insert(k, v);
-                        }
-                        Ok(Value::Object(base))
-                    }
-                    Ok(other) => Ok(other),
-                    Err(e) => Err(format!("JSON Set tidak valid: {}", e)),
-                }
-            }
-            "http_request" => {
-                let raw_url = node.data.get("url").and_then(|v| v.as_str()).unwrap_or("");
-                let url = render_template(raw_url, &context);
-                if url.trim().is_empty() {
-                    Err("URL tidak boleh kosong".to_string())
-                } else {
-                    let method = node
-                        .data
-                        .get("method")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("GET")
-                        .to_uppercase();
-
-                    let mut req = match method.as_str() {
-                        "POST" => {
-                            let body = node.data.get("body").and_then(|v| v.as_str()).unwrap_or("");
-                            client.post(&url).body(render_template(body, &context))
-                        }
-                        "PUT" => {
-                            let body = node.data.get("body").and_then(|v| v.as_str()).unwrap_or("");
-                            client.put(&url).body(render_template(body, &context))
-                        }
-                        "DELETE" => client.delete(&url),
-                        _ => client.get(&url),
-                    };
-
-                    if let Some(hdr_str) = node.data.get("headers").and_then(|v| v.as_str()) {
-                        if let Ok(map) = serde_json::from_str::<HashMap<String, String>>(hdr_str) {
-                            let mut hmap = HeaderMap::new();
-                            for (k, v) in map {
-                                if let (Ok(hn), Ok(hv)) = (
-                                    HeaderName::from_bytes(k.as_bytes()),
-                                    HeaderValue::from_str(&render_template(&v, &context)),
-                                ) {
-                                    hmap.insert(hn, hv);
-                                }
-                            }
-                            req = req.headers(hmap);
-                        }
-                    }
-
-                    match req.send().await {
-                        Ok(resp) => {
-                            let status = resp.status();
-                            let text = resp.text().await.unwrap_or_default();
-                            if status.is_success() {
-                                let val = serde_json::from_str::<Value>(&text).unwrap_or_else(|_| json!(text));
-                                Ok(val)
-                            } else {
-                                Err(format!("HTTP {}: {}", status.as_u16(), text))
-                            }
-                        }
-                        Err(e) => Err(e.to_string()),
-                    }
-                }
-            }
-            "shell" => {
-                let raw_cmd = node.data.get("command").and_then(|v| v.as_str()).unwrap_or("");
-                let cmd = render_template(raw_cmd, &context);
-                let lower = cmd.to_lowercase();
-                let blocked = [
-                    "rm -rf /",
-                    "rm -fr /",
-                    "mkfs",
-                    "shutdown",
-                    "reboot",
-                    "poweroff",
-                    "halt",
-                    ":(){",
-                    "dd if=",
-                ];
-                if cmd.trim().is_empty() {
-                    Err("Command tidak boleh kosong".to_string())
-                } else if blocked.iter().any(|&b| lower.contains(b)) {
-                    Err("Command diblokir demi keamanan".to_string())
-                } else {
-                    match timeout(
-                        Duration::from_secs(30),
-                        Command::new("sh").arg("-c").arg(&cmd).output(),
-                    )
-                    .await
-                    {
-                        Ok(Ok(out)) => {
-                            let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                            let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-                            if out.status.success() {
-                                Ok(json!(stdout))
-                            } else {
-                                Err(format!("{} {}", stdout, stderr).trim().to_string())
-                            }
-                        }
-                        Ok(Err(e)) => Err(e.to_string()),
-                        Err(_) => Err("Command timeout (30 detik)".to_string()),
-                    }
-                }
-            }
-            _ => Ok(context.clone()),
-        };
-            if step_res.is_ok() || attempt >= max_retries {
-                break step_res;
-            }
-            attempt += 1;
-            tokio::time::sleep(Duration::from_millis(retry_delay_ms)).await;
-        };
+        let result = execute_node(node, &context, &client, env).await;
 
         match result {
             Ok(out) => {
@@ -329,30 +588,54 @@ pub async fn run_workflow(nodes_json: &str, edges_json: &str, input: Value) -> (
                     node_id: node.id.clone(),
                     node_type: node.node_type.clone(),
                     status: "ok".to_string(),
-                    output: out.to_string(),
+                    output: truncate_output(out.to_string()),
                 });
-                for edge in edges.iter().filter(|e| e.source == node.id) {
+                for edge in edges.iter().filter(|e| {
+                    e.source == node.id && e.source_handle.as_deref() != Some("error")
+                }) {
                     queue.push_back((edge.target.clone(), out.clone()));
                 }
             }
             Err(err) => {
+                let truncated_err = truncate_output(err.clone());
                 logs.push(NodeLog {
                     node_id: node.id.clone(),
                     node_type: node.node_type.clone(),
                     status: "error".to_string(),
-                    output: err.clone(),
+                    output: truncated_err.clone(),
                 });
-                if continue_on_fail {
-                    let err_ctx = json!({ "error": err });
-                    for edge in edges.iter().filter(|e| e.source == node.id) {
+                let error_edges: Vec<&EdgeItem> = edges
+                    .iter()
+                    .filter(|e| e.source == node.id && e.source_handle.as_deref() == Some("error"))
+                    .collect();
+                if !error_edges.is_empty() {
+                    let err_ctx = json!({
+                        "error": truncated_err,
+                        "node_id": node.id,
+                        "node_type": node.node_type,
+                        "input": context
+                    });
+                    for edge in error_edges {
+                        queue.push_back((edge.target.clone(), err_ctx.clone()));
+                    }
+                } else if continue_on_fail {
+                    let err_ctx = json!({ "error": truncated_err });
+                    for edge in edges.iter().filter(|e| {
+                        e.source == node.id && e.source_handle.as_deref() != Some("error")
+                    }) {
                         queue.push_back((edge.target.clone(), err_ctx.clone()));
                     }
                 } else {
-                    return ("failed".to_string(), logs);
+                    had_unhandled_error = true;
+                    break;
                 }
             }
         }
     }
 
-    ("success".to_string(), logs)
+    if had_unhandled_error {
+        ("failed".to_string(), logs)
+    } else {
+        ("success".to_string(), logs)
+    }
 }

@@ -638,10 +638,44 @@ async fn delete_workflow(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn run_and_store(db: &SqlitePool, wf: &Workflow, input: Value) -> Result<Execution, StatusCode> {
+fn decrypt_secret(stored: &str) -> Option<String> {
+    let (nonce_b64, ct_b64) = stored.split_once(':')?;
+    let raw_key = std::env::var("CREDENTIALS_KEY")
+        .unwrap_or_else(|_| "noctflow-dev-key-ganti-di-prod".to_string());
+    let key = Sha256::digest(raw_key.as_bytes());
+    let cipher = Aes256Gcm::new_from_slice(&key).ok()?;
+    let nonce_bytes = STANDARD.decode(nonce_b64).ok()?;
+    if nonce_bytes.len() != 12 {
+        return None;
+    }
+    let nonce = Nonce::from_slice(&nonce_bytes);
+    let ct = STANDARD.decode(ct_b64).ok()?;
+    let plain = cipher.decrypt(nonce, ct.as_ref()).ok()?;
+    String::from_utf8(plain).ok()
+}
+
+async fn load_user_env(db: &SqlitePool, user_id: &str) -> std::collections::HashMap<String, String> {
+    let mut env = std::collections::HashMap::new();
+    let rows = sqlx::query_as::<_, (String, String)>(
+        "SELECT name, secret FROM credentials WHERE user_id = ?",
+    )
+    .bind(user_id)
+    .fetch_all(db)
+    .await
+    .unwrap_or_default();
+    for (name, secret) in rows {
+        if let Some(plain) = decrypt_secret(&secret) {
+            env.insert(name, plain);
+        }
+    }
+    env
+}
+
+async fn run_and_store(db: &SqlitePool, wf: &Workflow, input: Value, live_logs: Option<&std::sync::Arc<tokio::sync::Mutex<std::collections::VecDeque<String>>>>) -> Result<Execution, StatusCode> {
     let input_json = serde_json::to_string(&input).unwrap_or_else(|_| "null".to_string());
+    let env = load_user_env(db, &wf.user_id).await;
     let start = std::time::Instant::now();
-    let (status, logs) = engine::run_workflow(&wf.nodes_json, &wf.edges_json, input).await;
+    let (status, logs) = engine::run_workflow(&wf.nodes_json, &wf.edges_json, input, &env).await;
     let duration_ms = start.elapsed().as_millis() as i64;
     let logs_json = serde_json::to_string(&logs).unwrap_or_else(|_| "[]".to_string());
 
@@ -670,6 +704,16 @@ async fn run_and_store(db: &SqlitePool, wf: &Workflow, input: Value) -> Result<E
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
+    if let Some(buf) = live_logs {
+        let mut q = buf.lock().await;
+        for l in &logs {
+            let line = format!("[{}] {} ({}): {}", wf.name, l.node_id, l.status, l.output);
+            if q.len() >= 200 {
+                q.pop_front();
+            }
+            q.push_back(line);
+        }
+    }
     Ok(exec)
 }
 
@@ -692,7 +736,7 @@ async fn execute_workflow(
     .ok_or_else(|| (StatusCode::NOT_FOUND, Json(json!({ "error": "Workflow tidak ditemukan" }))))?;
 
     let input = body.map(|b| b.0).unwrap_or(Value::Null);
-    let exec = run_and_store(&state.db, &wf, input)
+    let exec = run_and_store(&state.db, &wf, input, Some(&state.live_logs))
         .await
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Eksekusi gagal" }))))?;
     Ok(Json(exec))
@@ -714,7 +758,57 @@ async fn webhook_trigger(
     .ok_or(StatusCode::NOT_FOUND)?;
 
     let input = body.map(|b| b.0).unwrap_or(Value::Null);
-    let exec = run_and_store(&state.db, &wf, input).await?;
+    let exec = run_and_store(&state.db, &wf, input, Some(&state.live_logs)).await?;
+    Ok(Json(exec))
+}
+
+async fn custom_hook_trigger(
+    State(state): State<AppState>,
+    Path(hook_path): Path<String>,
+    body: Option<Json<Value>>,
+) -> Result<Json<Execution>, (StatusCode, Json<Value>)> {
+    let target = hook_path.trim().trim_matches('/').to_lowercase();
+    if target.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, Json(json!({ "error": "Webhook path kosong" }))));
+    }
+
+    let rows = sqlx::query_as::<_, Workflow>(
+        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at
+         FROM workflows WHERE active = 1 ORDER BY created_at DESC",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Database error" }))))?;
+
+    let matched = rows.into_iter().find(|wf| {
+        let Ok(nodes) = serde_json::from_str::<Vec<Value>>(&wf.nodes_json) else {
+            return false;
+        };
+        nodes.iter().any(|n| {
+            let ntype = n.get("type").and_then(|v| v.as_str()).unwrap_or("");
+            if ntype != "webhook" {
+                return false;
+            }
+            let p = n
+                .get("data")
+                .and_then(|d| d.get("path"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .trim_matches('/')
+                .to_lowercase();
+            !p.is_empty() && p == target
+        })
+    });
+
+    let Some(wf) = matched else {
+        return Err((StatusCode::NOT_FOUND, Json(json!({ "error": "Workflow webhook tidak ditemukan" }))));
+    };
+
+    let input = body.map(|b| b.0).unwrap_or(Value::Null);
+    let exec = run_and_store(&state.db, &wf, input, Some(&state.live_logs))
+        .await
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Eksekusi gagal" }))))?;
     Ok(Json(exec))
 }
 
@@ -1067,12 +1161,189 @@ async fn replay_execution(
     .ok_or_else(|| (StatusCode::NOT_FOUND, Json(json!({ "error": "Workflow tidak ditemukan" }))))?;
 
     let input: Value = serde_json::from_str(&row.input_json).unwrap_or(Value::Null);
-    let exec = run_and_store(&state.db, &wf, input)
+    let exec = run_and_store(&state.db, &wf, input, Some(&state.live_logs))
         .await
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Gagal replay workflow" }))))?;
     Ok(Json(exec))
 }
 
+
+#[derive(Debug, Deserialize)]
+struct TestNodeReq {
+    node: engine::NodeItem,
+    #[serde(default)]
+    input: Value,
+}
+
+#[derive(Debug, Deserialize)]
+struct GenerateWorkflowAiReq {
+    prompt: String,
+    #[serde(default)]
+    base_url: Option<String>,
+    model: String,
+    #[serde(default)]
+    credential_name: Option<String>,
+}
+
+fn strip_code_fences(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    if let Some(after_open) = trimmed.strip_prefix("```") {
+        let content = after_open
+            .strip_prefix("json")
+            .or_else(|| after_open.strip_prefix("JSON"))
+            .unwrap_or(after_open)
+            .trim_start_matches(['\r', '\n']);
+        if let Some(inner) = content.strip_suffix("```") {
+            return inner.trim();
+        }
+        return content.trim();
+    }
+    trimmed
+}
+
+async fn generate_workflow_ai(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<GenerateWorkflowAiReq>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let user = require_user(&state, &headers).await?;
+    let user_prompt = payload.prompt.trim();
+    if user_prompt.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, Json(json!({ "error": "Instruksi workflow tidak boleh kosong" }))));
+    }
+
+    let base_url = payload
+        .base_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("https://api.openai.com/v1")
+        .to_string();
+    let model = payload.model.trim().to_string();
+    if model.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, Json(json!({ "error": "Model tidak boleh kosong" }))));
+    }
+
+    let api_key = if let Some(cred_name) = payload
+        .credential_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let env = load_user_env(&state.db, &user.id).await;
+        let Some(secret) = env.get(cred_name) else {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": format!("Credential '{}' tidak ditemukan", cred_name) })),
+            ));
+        };
+        secret.clone()
+    } else {
+        String::new()
+    };
+
+    let system_prompt = r#"You are a workflow generator for NoctFlow.
+Respond with ONLY a single valid JSON object and NO markdown fences, NO explanations.
+Format:
+{
+  "name": "Short workflow name",
+  "cron_expr": "",
+  "nodes": [
+    {
+      "id": "1",
+      "type": "trigger",
+      "position": { "x": 200, "y": 60 },
+      "data": { "label": "Start", "nodeType": "trigger" }
+    }
+  ],
+  "edges": [
+    { "id": "e1", "source": "1", "target": "2", "source_handle": null }
+  ]
+}
+Supported node types and their data fields:
+- trigger: { label, nodeType }
+- webhook: { label, nodeType, path }
+- http_request: { label, nodeType, method, url, headers, body, timeout_secs }
+- shell: { label, nodeType, command, timeout_secs }
+- condition: { label, nodeType, operator ("contains"|"equals"|"not_contains"|"not_empty"), value } (edges use source_handle "true" or "false")
+- wait: { label, nodeType, seconds }
+- set: { label, nodeType, json }
+- notify: { label, nodeType, provider ("discord"|"telegram"), webhook_url, bot_token, chat_id, message, timeout_secs }
+- ai_agent: { label, nodeType, base_url, model, api_key, system_prompt, prompt, timeout_secs }
+Action nodes may also route failure via edge source_handle "error".
+Use {{ $env.NAME }} placeholders for secrets (never invent real keys).
+Use string IDs for nodes and edges, and vertical spacing of ~140px on y axis."#;
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .unwrap_or_default();
+
+    let raw_content = engine::call_chat_completions(
+        &client,
+        &base_url,
+        &model,
+        &api_key,
+        system_prompt,
+        user_prompt,
+        30,
+    )
+    .await
+    .map_err(|e| (StatusCode::BAD_GATEWAY, Json(json!({ "error": e }))))?;
+
+    let cleaned = strip_code_fences(&raw_content);
+    let parsed: Value = serde_json::from_str(cleaned).map_err(|e| {
+        (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({ "error": format!("Model mengembalikan JSON tidak valid: {}", e) })),
+        )
+    })?;
+
+    let name = parsed
+        .get("name")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Workflow AI")
+        .to_string();
+    let cron_expr = parsed
+        .get("cron_expr")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let nodes = parsed
+        .get("nodes")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| (StatusCode::BAD_GATEWAY, Json(json!({ "error": "JSON hasil AI tidak memiliki array nodes" }))))?;
+    let edges = parsed
+        .get("edges")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| (StatusCode::BAD_GATEWAY, Json(json!({ "error": "JSON hasil AI tidak memiliki array edges" }))))?;
+
+    Ok(Json(json!({
+        "name": name,
+        "cron_expr": cron_expr,
+        "nodes": nodes,
+        "edges": edges
+    })))
+}
+
+async fn test_single_node(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<TestNodeReq>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let user = require_user(&state, &headers).await?;
+    let env = load_user_env(&state.db, &user.id).await;
+    let start = std::time::Instant::now();
+    let log = engine::run_single_node(payload.node, payload.input, &env).await;
+    let duration_ms = start.elapsed().as_millis() as i64;
+    Ok(Json(json!({
+        "log": log,
+        "duration_ms": duration_ms
+    })))
+}
 
 async fn latest_live_logs(
     State(state): State<AppState>,
@@ -1101,12 +1372,15 @@ async fn main() {
         .route("/api/workflows", get(list_workflows).post(create_workflow))
         .route("/api/workflows/:id", put(update_workflow).delete(delete_workflow))
         .route("/api/workflows/:id/run", post(execute_workflow))
+        .route("/api/nodes/test", post(test_single_node))
+        .route("/api/ai/generate-workflow", post(generate_workflow_ai))
         .route("/api/workflows/:id/executions", get(list_executions))
         .route("/api/executions/:id/replay", post(replay_execution))
         .route("/api/executions/live-logs", get(latest_live_logs))
         .route("/api/executions", get(list_all_executions))
         .route("/api/credentials", get(list_credentials).post(create_credential))
         .route("/api/credentials/:id", delete(delete_credential))
+        .route("/api/hooks/*path", post(custom_hook_trigger))
         .route("/webhook/:id", post(webhook_trigger))
         .layer(
             CorsLayer::new()
@@ -1122,6 +1396,7 @@ async fn main() {
         .with_state(state.clone());
 
     let sched_db = state.db.clone();
+    let sched_logs = state.live_logs.clone();
     tokio::spawn(async move {
         let mut last_run: std::collections::HashMap<String, std::time::Instant> = std::collections::HashMap::new();
         let mut last_cron_min: std::collections::HashMap<String, String> = std::collections::HashMap::new();
@@ -1161,8 +1436,9 @@ async fn main() {
                             last_cron_min.insert(wf.id.clone(), min_key.clone());
                         }
                         let db_c = sched_db.clone();
+                        let logs_c = sched_logs.clone();
                         tokio::spawn(async move {
-                            let _ = run_and_store(&db_c, &wf, json!({ "trigger": "schedule" })).await;
+                            let _ = run_and_store(&db_c, &wf, json!({ "trigger": "schedule" }), Some(&logs_c)).await;
                         });
                     }
                 }
