@@ -1,10 +1,13 @@
+mod engine;
+
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    routing::{delete, get},
+    routing::{delete, get, post},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sqlx::{sqlite::SqlitePoolOptions, FromRow, SqlitePool};
 use std::net::SocketAddr;
 use tower_http::cors::CorsLayer;
@@ -21,6 +24,15 @@ struct Workflow {
     name: String,
     nodes_json: String,
     edges_json: String,
+    created_at: String,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+struct Execution {
+    id: String,
+    workflow_id: String,
+    status: String,
+    logs_json: String,
     created_at: String,
 }
 
@@ -114,6 +126,59 @@ async fn delete_workflow(
     Ok(StatusCode::NO_CONTENT)
 }
 
+async fn execute_workflow(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    body: Option<Json<Value>>,
+) -> Result<Json<Execution>, StatusCode> {
+    let wf = sqlx::query_as::<_, Workflow>("SELECT * FROM workflows WHERE id = ?")
+        .bind(&id)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+
+    let input = body.map(|b| b.0).unwrap_or(Value::Null);
+    let (status, logs) = engine::run_workflow(&wf.nodes_json, &wf.edges_json, input).await;
+    let logs_json = serde_json::to_string(&logs).unwrap_or_else(|_| "[]".to_string());
+
+    let exec = Execution {
+        id: Uuid::new_v4().to_string(),
+        workflow_id: id,
+        status,
+        logs_json,
+        created_at: chrono::Utc::now().to_rfc3339(),
+    };
+
+    sqlx::query(
+        "INSERT INTO executions (id, workflow_id, status, logs_json, created_at) VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(&exec.id)
+    .bind(&exec.workflow_id)
+    .bind(&exec.status)
+    .bind(&exec.logs_json)
+    .bind(&exec.created_at)
+    .execute(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok(Json(exec))
+}
+
+async fn list_executions(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Vec<Execution>>, StatusCode> {
+    let rows = sqlx::query_as::<_, Execution>(
+        "SELECT * FROM executions WHERE workflow_id = ? ORDER BY created_at DESC LIMIT 20",
+    )
+    .bind(id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(rows))
+}
+
 #[tokio::main]
 async fn main() {
     let db = init_db().await;
@@ -122,6 +187,9 @@ async fn main() {
     let app = Router::new()
         .route("/api/workflows", get(list_workflows).post(create_workflow))
         .route("/api/workflows/:id", delete(delete_workflow))
+        .route("/api/workflows/:id/run", post(execute_workflow))
+        .route("/api/workflows/:id/executions", get(list_executions))
+        .route("/webhook/:id", post(execute_workflow))
         .layer(CorsLayer::permissive())
         .with_state(state);
 
