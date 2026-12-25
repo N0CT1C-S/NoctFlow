@@ -186,8 +186,22 @@ pub async fn run_workflow(nodes_json: &str, edges_json: &str, input: Value) -> (
             "shell" => {
                 let raw_cmd = node.data.get("command").and_then(|v| v.as_str()).unwrap_or("");
                 let cmd = render_template(raw_cmd, &context);
+                let lower = cmd.to_lowercase();
+                let blocked = [
+                    "rm -rf /",
+                    "rm -fr /",
+                    "mkfs",
+                    "shutdown",
+                    "reboot",
+                    "poweroff",
+                    "halt",
+                    ":(){",
+                    "dd if=",
+                ];
                 if cmd.trim().is_empty() {
                     Err("Command tidak boleh kosong".to_string())
+                } else if blocked.iter().any(|&b| lower.contains(b)) {
+                    Err("Command diblokir demi keamanan".to_string())
                 } else {
                     match timeout(
                         Duration::from_secs(30),
