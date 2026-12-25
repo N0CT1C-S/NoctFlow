@@ -65,7 +65,7 @@ pub async fn run_workflow(
     let mut queue: VecDeque<(String, Value)> = VecDeque::new();
     let mut visited: HashSet<String> = HashSet::new();
     let mut logs: Vec<NodeLog> = Vec::new();
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder().user_agent("NoctFlow/0.1").build().unwrap_or_else(|_| reqwest::Client::new());
 
     for s in start_nodes {
         queue.push_back((s.id.clone(), initial_input.clone()));
