@@ -74,7 +74,7 @@
     workflowName = wf.name;
     selectedId = null;
     logs = [];
-    statusText = `Dibuka: ${wf.name}`;
+    statusText = `Dibuka (${wf.id.slice(0, 8)})`;
 
     const rawNodes = JSON.parse(wf.nodes_json || '[]');
     nodes = rawNodes.map((n, i) => ({
@@ -161,7 +161,7 @@
     if (res.ok) {
       const data = await res.json();
       savedId = data.id;
-      statusText = `Tersimpan`;
+      statusText = `Tersimpan (${savedId.slice(0, 8)})`;
       await fetchWorkflows();
     } else {
       statusText = 'Gagal simpan';
@@ -398,7 +398,15 @@
             </button>
           </div>
         {:else}
-          <p class="text-xs text-neutral-500">Klik node di kanvas buat edit.</p>
+          <div class="text-xs text-neutral-400 flex flex-col gap-2 leading-relaxed">
+            <p class="text-neutral-300 font-medium">Cara pakai:</p>
+            <ol class="list-decimal list-inside flex flex-col gap-1.5 text-[11px] text-neutral-400">
+              <li>Pilih node di sidebar kiri (Trigger, HTTP Request, Shell).</li>
+              <li>Tarik garis dari titik bawah node ke titik atas node tujuan.</li>
+              <li>Klik node untuk atur perintah atau URL webhook.</li>
+              <li>Klik <span class="text-neutral-200">Simpan</span> untuk dapat ID workflow, lalu <span class="text-neutral-200">Run</span> untuk jalanin.</li>
+            </ol>
+          </div>
         {/if}
       </div>
 
