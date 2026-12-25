@@ -100,6 +100,7 @@ struct Execution {
     id: String,
     workflow_id: String,
     status: String,
+    input_json: String,
     logs_json: String,
     duration_ms: i64,
     created_at: String,
@@ -269,6 +270,7 @@ async fn init_db() -> SqlitePool {
     let _ = sqlx::query("ALTER TABLE workflows ADD COLUMN cron_expr TEXT NOT NULL DEFAULT ''").execute(&pool).await;
     let _ = sqlx::query("ALTER TABLE users ADD COLUMN github_token TEXT NOT NULL DEFAULT ''").execute(&pool).await;
     let _ = sqlx::query("ALTER TABLE users ADD COLUMN github_username TEXT NOT NULL DEFAULT ''").execute(&pool).await;
+    let _ = sqlx::query("ALTER TABLE executions ADD COLUMN input_json TEXT NOT NULL DEFAULT 'null'").execute(&pool).await;
 
     sqlx::query(
         "CREATE TABLE IF NOT EXISTS executions (
@@ -276,6 +278,7 @@ async fn init_db() -> SqlitePool {
             workflow_id TEXT NOT NULL,
             user_id TEXT NOT NULL DEFAULT '',
             status TEXT NOT NULL,
+            input_json TEXT NOT NULL DEFAULT 'null',
             logs_json TEXT NOT NULL,
             duration_ms INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL
@@ -509,7 +512,7 @@ async fn dashboard(
         .await
         .unwrap_or((0,));
     let recent = sqlx::query_as::<_, Execution>(
-        "SELECT id, workflow_id, status, logs_json, duration_ms, created_at
+        "SELECT id, workflow_id, status, input_json, logs_json, duration_ms, created_at
          FROM executions WHERE user_id = ? ORDER BY created_at DESC LIMIT 8",
     )
     .bind(&user.id)
@@ -635,6 +638,7 @@ async fn delete_workflow(
 }
 
 async fn run_and_store(db: &SqlitePool, wf: &Workflow, input: Value) -> Result<Execution, StatusCode> {
+    let input_json = serde_json::to_string(&input).unwrap_or_else(|_| "null".to_string());
     let start = std::time::Instant::now();
     let (status, logs) = engine::run_workflow(&wf.nodes_json, &wf.edges_json, input).await;
     let duration_ms = start.elapsed().as_millis() as i64;
@@ -643,6 +647,7 @@ async fn run_and_store(db: &SqlitePool, wf: &Workflow, input: Value) -> Result<E
     let exec = Execution {
         id: Uuid::new_v4().to_string(),
         workflow_id: wf.id.clone(),
+        input_json: input_json.clone(),
         status,
         logs_json,
         duration_ms,
@@ -650,13 +655,13 @@ async fn run_and_store(db: &SqlitePool, wf: &Workflow, input: Value) -> Result<E
     };
 
     sqlx::query(
-        "INSERT INTO executions (id, workflow_id, user_id, status, logs_json, duration_ms, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO executions (id, workflow_id, user_id, status, input_json, logs_json, duration_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&exec.id)
     .bind(&exec.workflow_id)
     .bind(&wf.user_id)
     .bind(&exec.status)
+    .bind(&exec.input_json)
     .bind(&exec.logs_json)
     .bind(exec.duration_ms)
     .bind(&exec.created_at)
@@ -719,7 +724,7 @@ async fn list_executions(
 ) -> Result<Json<Vec<Execution>>, (StatusCode, Json<Value>)> {
     let user = require_user(&state, &headers).await?;
     let rows = sqlx::query_as::<_, Execution>(
-        "SELECT id, workflow_id, status, logs_json, duration_ms, created_at
+        "SELECT id, workflow_id, status, input_json, logs_json, duration_ms, created_at
          FROM executions WHERE workflow_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 30",
     )
     .bind(id)
@@ -736,7 +741,7 @@ async fn list_all_executions(
 ) -> Result<Json<Vec<Execution>>, (StatusCode, Json<Value>)> {
     let user = require_user(&state, &headers).await?;
     let rows = sqlx::query_as::<_, Execution>(
-        "SELECT id, workflow_id, status, logs_json, duration_ms, created_at
+        "SELECT id, workflow_id, status, input_json, logs_json, duration_ms, created_at
          FROM executions WHERE user_id = ? ORDER BY created_at DESC LIMIT 50",
     )
     .bind(&user.id)
@@ -1031,6 +1036,42 @@ async fn push_workflow_github(
     Ok(Json(json!({ "ok": true, "path": file_path, "repo": payload.repo })))
 }
 
+
+async fn replay_execution(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Execution>, (StatusCode, Json<Value>)> {
+    let user = require_user(&state, &headers).await?;
+    let row = sqlx::query_as::<_, Execution>(
+        "SELECT id, workflow_id, status, input_json, logs_json, duration_ms, created_at
+         FROM executions WHERE id = ? AND user_id = ?",
+    )
+    .bind(&id)
+    .bind(&user.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Database error" }))))?
+    .ok_or_else(|| (StatusCode::NOT_FOUND, Json(json!({ "error": "Eksekusi tidak ditemukan" }))))?;
+
+    let wf = sqlx::query_as::<_, Workflow>(
+        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at
+         FROM workflows WHERE id = ? AND user_id = ?",
+    )
+    .bind(&row.workflow_id)
+    .bind(&user.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Database error" }))))?
+    .ok_or_else(|| (StatusCode::NOT_FOUND, Json(json!({ "error": "Workflow tidak ditemukan" }))))?;
+
+    let input: Value = serde_json::from_str(&row.input_json).unwrap_or(Value::Null);
+    let exec = run_and_store(&state.db, &wf, input)
+        .await
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Gagal replay workflow" }))))?;
+    Ok(Json(exec))
+}
+
 #[tokio::main]
 async fn main() {
     let db = init_db().await;
@@ -1051,6 +1092,7 @@ async fn main() {
         .route("/api/workflows/:id", put(update_workflow).delete(delete_workflow))
         .route("/api/workflows/:id/run", post(execute_workflow))
         .route("/api/workflows/:id/executions", get(list_executions))
+        .route("/api/executions/:id/replay", post(replay_execution))
         .route("/api/executions", get(list_all_executions))
         .route("/api/credentials", get(list_credentials).post(create_credential))
         .route("/api/credentials/:id", delete(delete_credential))

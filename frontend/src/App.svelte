@@ -325,6 +325,21 @@
     setTimeout(() => (copiedCurl = false), 1500);
   }
 
+  async function replayExecution(execId) {
+    try {
+      const res = await fetch(`${apiUrl}/api/executions/${execId}/replay`, {
+        method: 'POST',
+        headers: authHeaders()
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || 'Gagal replay');
+      showToast(`Replay selesai (${data.status})`);
+      await refreshAllData();
+    } catch {
+      showToast('Gagal koneksi ke backend');
+    }
+  }
+
   async function pushToGithub() {
     if (!savedId) return showToast('Simpan workflow dulu');
     const repo = (ghRepo || prompt('Repo GitHub (contoh: N0CT1C-S/noctflow-workflows)') || '').trim();
@@ -1484,7 +1499,17 @@
             <div class="p-4 rounded-xl border flex flex-col gap-2" style="background: var(--surface); border-color: var(--border);">
               <div class="flex items-center justify-between text-xs">
                 <span class="font-mono">{ex.id.slice(0, 8)} • wf {ex.workflow_id.slice(0, 8)}</span>
-                <span class="font-mono">{ex.status} • {ex.duration_ms}ms</span>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono">{ex.status} • {ex.duration_ms}ms</span>
+                  <button
+                    type="button"
+                    onclick={() => replayExecution(ex.id)}
+                    class="px-2 py-0.5 rounded border text-[11px] cursor-pointer hover:opacity-80"
+                    style="background: var(--surface-alt); border-color: var(--border);"
+                  >
+                    Replay
+                  </button>
+                </div>
               </div>
               <pre class="text-[11px] font-mono whitespace-pre-wrap break-all" style="color: var(--text-muted);">{ex.logs_json}</pre>
             </div>
