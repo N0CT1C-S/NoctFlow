@@ -12,6 +12,15 @@
   let selectedId = $state(null);
   let workflows = $state([]);
   let copied = $state(false);
+  let copiedCurl = $state(false);
+  let curlCmd = $derived(webhookUrl ? `curl -X POST ${webhookUrl} -H "Content-Type: application/json" -d '{"pesan":"tes"}'` : "");
+
+  function copyCurl() {
+    if (!curlCmd) return;
+    navigator.clipboard.writeText(curlCmd);
+    copiedCurl = true;
+    setTimeout(() => (copiedCurl = false), 1500);
+  }
   let webhookUrl = $derived(savedId ? `${API}/webhook/${savedId}` : '');
 
   function copyWebhook() {
@@ -65,7 +74,7 @@
     workflowName = wf.name;
     selectedId = null;
     logs = [];
-    statusText = `Dibuka (${wf.id.slice(0, 8)})`;
+    statusText = `Dibuka: ${wf.name}`;
 
     const rawNodes = JSON.parse(wf.nodes_json || '[]');
     nodes = rawNodes.map((n, i) => ({
@@ -152,7 +161,7 @@
     if (res.ok) {
       const data = await res.json();
       savedId = data.id;
-      statusText = `Tersimpan (${savedId.slice(0, 8)})`;
+      statusText = `Tersimpan`;
       await fetchWorkflows();
     } else {
       statusText = 'Gagal simpan';
@@ -318,7 +327,23 @@
                     {/if}
                   </button>
                 </div>
-                <pre class="bg-neutral-900 border border-neutral-800 rounded p-2 font-mono text-[10px] text-neutral-400 whitespace-pre-wrap break-all">curl -X POST {webhookUrl} -H "Content-Type: application/json" -d '&#123;"pesan":"tes"&#125;'</pre>
+                <p class="text-[11px] text-neutral-500 mt-2 leading-relaxed">
+                  Kirim POST ke URL di atas buat memicu workflow dari luar. Data JSON masuk ke node berikutnya lewat <code class="text-neutral-300">&#123;&#123;input&#125;&#125;</code>.
+                </p>
+                <div class="flex items-center justify-between mt-2">
+                  <span class="text-[11px] text-neutral-400">Contoh tes di terminal</span>
+                  <button
+                    onclick={copyCurl}
+                    class="flex items-center gap-1 text-[10px] text-neutral-400 hover:text-white cursor-pointer"
+                  >
+                    {#if copiedCurl}
+                      <Check size={11} /> Tersalin
+                    {:else}
+                      <Copy size={11} /> Salin
+                    {/if}
+                  </button>
+                </div>
+                <pre class="bg-neutral-900 border border-neutral-800 rounded p-2 font-mono text-[10px] text-neutral-300 whitespace-pre-wrap break-all">{curlCmd}</pre>
               {:else}
                 <p class="text-[11px] text-neutral-500">Klik Simpan dulu untuk membuat URL webhook.</p>
               {/if}
