@@ -1003,23 +1003,38 @@
         </button>
 
         {#if nav === 'editor'}
-          <div class="hidden sm:flex items-center gap-1.5 mr-1">
+          <div class="hidden sm:flex items-center gap-2 mr-1">
             <button
+              type="button"
               onclick={() => (wfActive = !wfActive)}
-              class="px-2.5 py-1.5 text-xs rounded-lg border cursor-pointer font-medium"
-              style={wfActive ? 'background: rgba(34,197,94,0.14); border-color: rgba(34,197,94,0.45); color: #22c55e;' : 'background: var(--surface); border-color: var(--border); color: var(--text-muted);'}
+              aria-label="Toggle status workflow"
+              title={wfActive ? 'Nonaktifkan schedule' : 'Aktifkan schedule'}
+              class="relative w-8 h-4.5 rounded-full transition-colors cursor-pointer shrink-0"
+              style={wfActive ? 'background: #22c55e;' : 'background: var(--border-strong);'}
             >
-              {wfActive ? 'Aktif' : 'Nonaktif'}
+              <span
+                class="block w-3.5 h-3.5 rounded-full bg-white transition-transform"
+                style={`transform: translateX(${wfActive ? '16px' : '2px'});`}
+              ></span>
             </button>
-            <input
-              type="number"
-              min="0"
-              bind:value={wfInterval}
-              title="Interval detik (0 = manual/webhook)"
-              class="w-16 px-2 py-1.5 text-xs rounded-lg border font-mono text-center"
-              style="background: var(--surface); border-color: var(--border); color: var(--text);"
-            />
-            <span class="text-[11px]" style="color: var(--text-muted);">dtk</span>
+            <div
+              class="flex items-center h-7 px-2 rounded-lg border focus-within:border-[#D95F2B]"
+              style="background: var(--surface); border-color: var(--border);"
+              title="Interval eksekusi dalam detik (0 = manual/webhook)"
+            >
+              <input
+                type="text"
+                inputmode="numeric"
+                value={wfInterval}
+                oninput={(e) => {
+                  const v = e.currentTarget.value.replace(/[^0-9]/g, '');
+                  wfInterval = v === '' ? 0 : Number(v);
+                }}
+                class="w-8 bg-transparent text-xs font-mono text-right outline-none"
+                style="color: var(--text);"
+              />
+              <span class="ml-1 text-[11px] font-mono select-none" style="color: var(--text-muted);">s</span>
+            </div>
           </div>
           <span style="color: var(--border-strong);">/</span>
           <input
