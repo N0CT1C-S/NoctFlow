@@ -12,7 +12,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::{sqlite::SqlitePoolOptions, FromRow, SqlitePool};
 use std::net::SocketAddr;
-use tower_http::cors::CorsLayer;
+use axum::http::HeaderValue;
+use tower_http::cors::{Any, CorsLayer};
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -763,7 +764,17 @@ async fn main() {
         .route("/api/credentials", get(list_credentials).post(create_credential))
         .route("/api/credentials/:id", delete(delete_credential))
         .route("/webhook/:id", post(webhook_trigger))
-        .layer(CorsLayer::permissive())
+        .layer(
+            CorsLayer::new()
+                .allow_origin(
+                    std::env::var("ALLOWED_ORIGIN")
+                        .unwrap_or_else(|_| "http://localhost:5173".to_string())
+                        .parse::<HeaderValue>()
+                        .expect("ALLOWED_ORIGIN tidak valid"),
+                )
+                .allow_methods(Any)
+                .allow_headers(Any),
+        )
         .with_state(state);
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 3000));
