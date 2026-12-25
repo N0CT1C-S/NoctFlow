@@ -81,7 +81,7 @@
   }
 
   async function runWorkflow() {
-    if (!savedId) await saveWorkflow();
+    await saveWorkflow();
     if (!savedId) return;
 
     statusText = 'Menjalankan...';
@@ -159,6 +159,7 @@
         bind:edges
         fitView
         colorMode="dark"
+        proOptions={{ hideAttribution: true }}
         onnodeclick={({ node }) => (selectedId = node.id)}
       >
         <Background gap={20} size={1} />
