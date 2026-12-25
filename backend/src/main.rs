@@ -3,7 +3,7 @@ mod engine;
 use axum::{
     extract::{Path, State},
     http::StatusCode,
-    routing::{delete, get, post},
+    routing::{get, post},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
@@ -116,7 +116,7 @@ async fn create_workflow(
 
 
 async fn update_workflow(
-    State(pool): State<SqlitePool>,
+    State(state): State<AppState>,
     Path(id): Path<String>,
     Json(payload): Json<CreateWorkflow>,
 ) -> Result<Json<Workflow>, StatusCode> {
@@ -125,13 +125,13 @@ async fn update_workflow(
         .bind(&payload.nodes_json)
         .bind(&payload.edges_json)
         .bind(&id)
-        .execute(&pool)
+        .execute(&state.db)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let wf: Workflow = sqlx::query_as("SELECT id, name, nodes_json, edges_json, created_at FROM workflows WHERE id = ?")
         .bind(&id)
-        .fetch_optional(&pool)
+        .fetch_optional(&state.db)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;

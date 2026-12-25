@@ -204,8 +204,10 @@
       )
     };
 
-    const res = await fetch(`${API}/api/workflows`, {
-      method: 'POST',
+    const url = savedId ? `${API}/api/workflows/${savedId}` : `${API}/api/workflows`;
+    const method = savedId ? 'PUT' : 'POST';
+    const res = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
@@ -396,7 +398,7 @@
       </div>
     </aside>
 
-    <main class="flex-1 relative" style="background: var(--canvas);">
+    <main class="flex-1 relative {statusKind === 'running' ? 'running-flow' : ''}" style="background: var(--canvas);">
       <SvelteFlow
         bind:nodes
         bind:edges
