@@ -1,9 +1,11 @@
 <script>
   import { onMount } from 'svelte';
   import { SvelteFlow, Background, Controls } from '@xyflow/svelte';
-  import { Play, Save, Plus, Terminal, Globe, Zap, Trash2, Copy, Check } from 'lucide-svelte';
+  import NoctNode from './NoctNode.svelte';
+  import { Play, Save, Plus, Terminal, Globe, Zap, Trash2, Copy, Check, GitBranch } from 'lucide-svelte';
 
   const API = 'http://localhost:3000';
+  const nodeTypes = { noct: NoctNode };
 
   let workflowName = $state('Workflow Baru');
   let savedId = $state(null);
@@ -33,9 +35,9 @@
   let nodes = $state.raw([
     {
       id: '1',
-      type: 'default',
+      type: 'noct',
       position: { x: 180, y: 120 },
-      data: { label: 'Trigger', nodeType: 'trigger', url: '', method: 'GET', body: '', command: '' }
+      data: { label: 'Trigger', nodeType: 'trigger', url: '', method: 'GET', body: '', command: '', operator: 'contains', value: '' }
     }
   ]);
 
@@ -64,9 +66,9 @@
     nodes = [
       {
         id: '1',
-        type: 'default',
+        type: 'noct',
         position: { x: 180, y: 120 },
-        data: { label: 'Trigger', nodeType: 'trigger', url: '', method: 'GET', body: '', command: '' }
+        data: { label: 'Trigger', nodeType: 'trigger', url: '', method: 'GET', body: '', command: '', operator: 'contains', value: '' }
       }
     ];
     edges = [];
@@ -86,7 +88,7 @@
     const rawNodes = JSON.parse(wf.nodes_json || '[]');
     nodes = rawNodes.map((n, i) => ({
       id: n.id,
-      type: 'default',
+      type: 'noct',
       position: n.position || { x: 180, y: 80 + i * 120 },
       data: {
         label: n.data?.label || n.type,
@@ -102,7 +104,8 @@
     edges = rawEdges.map((e, i) => ({
       id: e.id || `e-${e.source}-${e.target}-${i}`,
       source: e.source,
-      target: e.target
+      target: e.target,
+      sourceHandle: e.source_handle || null
     }));
   }
 
@@ -122,9 +125,9 @@
       ...nodes,
       {
         id,
-        type: 'default',
+        type: 'noct',
         position: { x: 180 + nodes.length * 40, y: 160 + nodes.length * 40 },
-        data: { label, nodeType, url: '', method: 'GET', body: '', command: '' }
+        data: { label, nodeType, url: '', method: 'GET', body: '', command: '', operator: 'contains', value: '' }
       }
     ];
     selectedId = id;
@@ -156,7 +159,7 @@
           data: n.data
         }))
       ),
-      edges_json: JSON.stringify(edges.map((e) => ({ source: e.source, target: e.target })))
+      edges_json: JSON.stringify(edges.map((e) => ({ source: e.source, target: e.target, source_handle: e.sourceHandle || null })))
     };
 
     const res = await fetch(`${API}/api/workflows`, {
@@ -247,6 +250,12 @@
         >
           <Terminal size={14} /> Shell
         </button>
+        <button
+          onclick={() => addNode('condition', 'Condition')}
+          class="flex items-center gap-2 px-2.5 py-2 text-xs border border-neutral-800 rounded hover:border-neutral-600 text-left cursor-pointer"
+        >
+          <GitBranch size={14} /> Condition
+        </button>
       </div>
 
       <div class="border-t border-neutral-800 pt-3 flex flex-col gap-2">
@@ -291,6 +300,7 @@
       <SvelteFlow
         bind:nodes
         bind:edges
+        {nodeTypes}
         fitView
         colorMode="dark"
         proOptions={{ hideAttribution: true }}
@@ -384,6 +394,34 @@
                   class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
                 ></textarea>
               {/if}
+            {/if}
+
+            {#if selectedNode.data.nodeType === 'condition'}
+              <label class="text-neutral-400 mt-1">Operator</label>
+              <select
+                value={selectedNode.data.operator || 'contains'}
+                onchange={(e) => updateField('operator', e.currentTarget.value)}
+                class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
+              >
+                <option value="contains">Contains</option>
+                <option value="equals">Equals</option>
+                <option value="not_contains">Not Contains</option>
+                <option value="not_empty">Not Empty</option>
+              </select>
+
+              {#if selectedNode.data.operator !== 'not_empty'}
+                <label class="text-neutral-400 mt-1">Nilai</label>
+                <input
+                  value={selectedNode.data.value || ''}
+                  oninput={(e) => updateField('value', e.currentTarget.value)}
+                  placeholder="teks yang dicari"
+                  class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 outline-none"
+                />
+              {/if}
+
+              <p class="text-[11px] text-neutral-500 mt-1 leading-relaxed">
+                Titik bawah kiri = <span class="text-neutral-300">True</span>, titik bawah kanan = <span class="text-neutral-300">False</span>.
+              </p>
             {/if}
 
             {#if selectedNode.data.nodeType === 'shell'}

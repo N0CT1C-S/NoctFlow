@@ -15,6 +15,8 @@ pub struct Node {
 pub struct Edge {
     pub source: String,
     pub target: String,
+    #[serde(default)]
+    pub source_handle: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -31,6 +33,19 @@ fn render_template(template: &str, context: &Value) -> String {
         other => other.to_string(),
     };
     template.replace("{{input}}", &input_str)
+}
+
+fn eval_condition(context: &Value, operator: &str, target: &str) -> bool {
+    let text = match context {
+        Value::String(s) => s.clone(),
+        other => other.to_string(),
+    };
+    match operator {
+        "equals" => text.trim() == target.trim(),
+        "not_contains" => !text.to_lowercase().contains(&target.to_lowercase()),
+        "not_empty" => !text.trim().is_empty() && text.trim() != "{}" && text.trim() != "null",
+        _ => text.to_lowercase().contains(&target.to_lowercase()),
+    }
 }
 
 pub async fn run_workflow(
@@ -65,7 +80,10 @@ pub async fn run_workflow(
     let mut queue: VecDeque<(String, Value)> = VecDeque::new();
     let mut visited: HashSet<String> = HashSet::new();
     let mut logs: Vec<NodeLog> = Vec::new();
-    let client = reqwest::Client::builder().user_agent("NoctFlow/0.1").build().unwrap_or_else(|_| reqwest::Client::new());
+    let client = reqwest::Client::builder()
+        .user_agent("NoctFlow/0.1")
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
 
     for s in start_nodes {
         queue.push_back((s.id.clone(), initial_input.clone()));
@@ -78,6 +96,28 @@ pub async fn run_workflow(
         let Some(node) = node_map.get(&node_id) else {
             continue;
         };
+
+        if node.node_type == "condition" {
+            let op = node.data.get("operator").and_then(|v| v.as_str()).unwrap_or("contains");
+            let val = node.data.get("value").and_then(|v| v.as_str()).unwrap_or("");
+            let matched = eval_condition(&context, op, val);
+            let branch = if matched { "true" } else { "false" };
+
+            logs.push(NodeLog {
+                node_id: node.id.clone(),
+                node_type: node.node_type.clone(),
+                status: branch.to_string(),
+                output: context.to_string(),
+            });
+
+            for edge in edges.iter().filter(|e| e.source == node.id) {
+                let handle = edge.source_handle.as_deref().unwrap_or("true");
+                if handle == branch {
+                    queue.push_back((edge.target.clone(), context.clone()));
+                }
+            }
+            continue;
+        }
 
         let result: Result<Value, String> = match node.node_type.as_str() {
             "trigger" => Ok(context.clone()),
