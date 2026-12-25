@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { SvelteFlow, Background, Controls } from '@xyflow/svelte';
   import NoctNode from './NoctNode.svelte';
-  import { Play, Save, Plus, Terminal, Globe, Zap, Trash2, Copy, Check, GitBranch } from 'lucide-svelte';
+  import { Play, Save, Plus, Terminal, Globe, Zap, Trash2, Copy, Check, GitBranch, Sun, Moon } from 'lucide-svelte';
 
   const API = 'http://localhost:3000';
   const nodeTypes = { noct: NoctNode };
@@ -13,6 +13,12 @@
   let logs = $state([]);
   let selectedId = $state(null);
   let workflows = $state([]);
+  let theme = $state(localStorage.getItem('noct-theme') || 'dark');
+  let isDark = $derived(theme === 'dark');
+  function toggleTheme() {
+    theme = isDark ? 'light' : 'dark';
+    localStorage.setItem('noct-theme', theme);
+  }
   let copied = $state(false);
   let copiedCurl = $state(false);
   let curlCmd = $derived(webhookUrl ? `curl -X POST ${webhookUrl} -H "Content-Type: application/json" -d '{"pesan":"tes"}'` : "");
@@ -201,18 +207,29 @@
   }
 </script>
 
-<div class="flex flex-col h-screen bg-[#0a0a0a] text-neutral-200">
-  <header class="h-12 px-4 border-b border-neutral-800 flex items-center justify-between bg-[#0f0f0f]">
+<div class="flex flex-col h-screen {isDark ? 'bg-[#0a0a0a] text-neutral-200' : 'bg-neutral-50 text-neutral-900'}">
+  <header class="h-12 px-4 border-b flex items-center justify-between {isDark ? 'border-neutral-800 bg-[#0f0f0f]' : 'border-neutral-200 bg-white'}">
     <div class="flex items-center gap-3">
-      <span class="font-semibold tracking-tight text-white">NoctFlow</span>
+      <span class="font-semibold tracking-tight {isDark ? 'text-white' : 'text-neutral-900'}">NoctFlow</span>
       <input
         bind:value={workflowName}
-        class="bg-neutral-900 border border-neutral-800 rounded px-2 py-1 text-xs text-neutral-200 outline-none focus:border-neutral-600"
+        class="border rounded px-2 py-1 text-xs outline-none {isDark ? 'bg-neutral-900 border-neutral-800 text-neutral-200 focus:border-neutral-600' : 'bg-neutral-100 border-neutral-300 text-neutral-900 focus:border-neutral-500'}"
       />
       <span class="text-xs text-neutral-500">{statusText}</span>
     </div>
 
     <div class="flex items-center gap-2">
+      <button
+        onclick={toggleTheme}
+        class="p-1.5 rounded border cursor-pointer {isDark ? 'border-neutral-700 hover:bg-neutral-800 text-neutral-200' : 'border-neutral-300 hover:bg-neutral-100 text-neutral-700'}"
+        aria-label="Ganti tema"
+      >
+        {#if isDark}
+          <Sun size={14} />
+        {:else}
+          <Moon size={14} />
+        {/if}
+      </button>
       <button
         onclick={saveWorkflow}
         class="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-neutral-700 rounded hover:bg-neutral-800 cursor-pointer"
@@ -229,7 +246,7 @@
   </header>
 
   <div class="flex flex-1 overflow-hidden">
-    <aside class="w-52 border-r border-neutral-800 p-3 flex flex-col gap-4 bg-[#0f0f0f] overflow-y-auto">
+    <aside class="w-52 border-r p-3 flex flex-col gap-4 overflow-y-auto {isDark ? 'border-neutral-800 bg-[#0f0f0f]' : 'border-neutral-200 bg-white'}">
       <div class="flex flex-col gap-2">
         <div class="text-[11px] uppercase tracking-wider text-neutral-500">Tambah Node</div>
         <button
@@ -302,7 +319,7 @@
         bind:edges
         {nodeTypes}
         fitView
-        colorMode="dark"
+        colorMode={theme}
         proOptions={{ hideAttribution: true }}
         onnodeclick={({ node }) => (selectedId = node.id)}
       >
@@ -311,7 +328,7 @@
       </SvelteFlow>
     </main>
 
-    <aside class="w-72 border-l border-neutral-800 p-3 flex flex-col gap-4 bg-[#0f0f0f] overflow-y-auto">
+    <aside class="w-72 border-l p-3 flex flex-col gap-4 overflow-y-auto {isDark ? 'border-neutral-800 bg-[#0f0f0f]' : 'border-neutral-200 bg-white'}">
       <div>
         <div class="text-[11px] uppercase tracking-wider text-neutral-500 mb-2">Konfigurasi</div>
         {#if selectedNode}

@@ -31,10 +31,10 @@
   });
 </script>
 
-<div class="min-w-[160px] px-3 py-2.5 rounded-lg bg-[#141414] border {selected ? 'border-white' : 'border-neutral-800'} text-neutral-100 flex items-center gap-2.5 shadow-sm">
+<div class="min-w-[160px] px-3 py-2.5 rounded-lg bg-[var(--xy-node-background-color,#141414)] border {selected ? 'border-sky-500' : 'border-[var(--xy-node-border-color,#262626)]'} text-[var(--xy-node-color,#f5f5f5)] flex items-center gap-2.5 shadow-sm">
   <Handle type="target" position={Position.Top} />
 
-  <div class="w-7 h-7 rounded-md bg-neutral-900 border border-neutral-800 flex items-center justify-center shrink-0">
+  <div class="w-7 h-7 rounded-md bg-[var(--xy-controls-button-background-color,#171717)] border border-[var(--xy-node-border-color,#262626)] flex items-center justify-center shrink-0">
     {#if data.nodeType === 'trigger'}
       <Zap size={15} class="text-[#f59e0b]" />
     {:else if data.nodeType === 'shell'}
