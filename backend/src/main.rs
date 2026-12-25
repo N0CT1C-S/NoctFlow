@@ -42,11 +42,13 @@ fn cron_matches_now(expr: &str, now: chrono::DateTime<chrono::Utc>) -> bool {
 
 use aes_gcm::{aead::{Aead, KeyInit}, Aes256Gcm, Nonce};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
+use rand::RngCore;
 mod engine;
 
 use axum::{
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, HeaderValue, StatusCode},
+    middleware,
     routing::{delete, get, post, put},
     Json, Router,
 };
@@ -55,15 +57,94 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::{sqlite::SqlitePoolOptions, FromRow, SqlitePool};
+use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
-use axum::http::HeaderValue;
-use tower_http::cors::{Any, CorsLayer};
+use std::sync::{Arc, OnceLock};
+use tokio::sync::Mutex;
+use tower_http::cors::CorsLayer;
 use uuid::Uuid;
+
+static EPHEMERAL_ENC_KEY: OnceLock<[u8; 32]> = OnceLock::new();
+
+fn is_production() -> bool {
+    for var in ["APP_ENV", "NOCTFLOW_ENV", "NODE_ENV"] {
+        if let Ok(v) = std::env::var(var) {
+            if v.trim().eq_ignore_ascii_case("production") || v.trim().eq_ignore_ascii_case("prod") {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn encryption_key_bytes() -> [u8; 32] {
+    let from_env = std::env::var("ENCRYPTION_KEY")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| std::env::var("CREDENTIALS_KEY").ok().filter(|s| !s.trim().is_empty()));
+
+    if let Some(raw) = from_env {
+        let trimmed = raw.trim();
+        if is_production() && (trimmed.len() < 16 || trimmed == "noctflow-dev-key-ganti-di-prod") {
+            panic!("ENCRYPTION_KEY tidak valid untuk mode produksi (minimal 16 karakter dan bukan default)");
+        }
+        let digest = Sha256::digest(trimmed.as_bytes());
+        let mut out = [0u8; 32];
+        out.copy_from_slice(&digest);
+        return out;
+    }
+
+    if is_production() {
+        panic!("ENCRYPTION_KEY wajib diset pada mode produksi");
+    }
+
+    *EPHEMERAL_ENC_KEY.get_or_init(|| {
+        let mut key = [0u8; 32];
+        rand::rngs::OsRng.fill_bytes(&mut key);
+        key
+    })
+}
 
 #[derive(Clone)]
 struct AppState {
     db: SqlitePool,
-    live_logs: std::sync::Arc<tokio::sync::Mutex<std::collections::VecDeque<String>>>,
+    live_logs: Arc<Mutex<HashMap<String, VecDeque<String>>>>,
+    rate_limits: Arc<Mutex<HashMap<String, (u32, std::time::Instant)>>>,
+}
+
+async fn check_rate_limit(
+    state: &AppState,
+    key: &str,
+    max_requests: u32,
+    window_secs: u64,
+) -> Result<(), (StatusCode, Json<Value>)> {
+    let mut map = state.rate_limits.lock().await;
+    let now = std::time::Instant::now();
+    let entry = map.entry(key.to_string()).or_insert((0, now));
+    if now.duration_since(entry.1).as_secs() >= window_secs {
+        *entry = (1, now);
+        return Ok(());
+    }
+    if entry.0 >= max_requests {
+        return Err((
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({ "error": "Terlalu banyak permintaan. Coba lagi beberapa saat." })),
+        ));
+    }
+    entry.0 += 1;
+    Ok(())
+}
+
+async fn security_headers_middleware(
+    req: axum::http::Request<axum::body::Body>,
+    next: middleware::Next,
+) -> axum::response::Response {
+    let mut resp = next.run(req).await;
+    let headers = resp.headers_mut();
+    headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    headers.insert("x-frame-options", HeaderValue::from_static("DENY"));
+    headers.insert("referrer-policy", HeaderValue::from_static("no-referrer"));
+    resp
 }
 
 #[derive(Debug, Serialize, FromRow)]
@@ -158,21 +239,44 @@ struct CreateCredential {
     secret: String,
 }
 
-fn hash_password(password: &str, salt: &str) -> String {
+fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn hash_password_rounds(password: &str, salt: &str, rounds: usize) -> String {
     let mut current = format!("{}:{}", salt, password);
-    for _ in 0..4096 {
+    for _ in 0..rounds {
         let mut h = Sha256::new();
         h.update(current.as_bytes());
         current = hex::encode(h.finalize());
     }
-    format!("{}${}", salt, current)
+    current
+}
+
+fn hash_password(password: &str, salt: &str) -> String {
+    format!("v2${}${}", salt, hash_password_rounds(password, salt, 100_000))
 }
 
 fn verify_password(password: &str, stored: &str) -> bool {
-    let Some((salt, _)) = stored.split_once('$') else {
+    if let Some(rest) = stored.strip_prefix("v2$") {
+        let Some((salt, expected)) = rest.split_once('$') else {
+            return false;
+        };
+        let actual = hash_password_rounds(password, salt, 100_000);
+        return ct_eq(actual.as_bytes(), expected.as_bytes());
+    }
+    let Some((salt, expected)) = stored.split_once('$') else {
         return false;
     };
-    hash_password(password, salt) == stored
+    let actual = hash_password_rounds(password, salt, 4096);
+    ct_eq(actual.as_bytes(), expected.as_bytes())
 }
 
 fn extract_bearer(headers: &HeaderMap) -> Option<String> {
@@ -329,6 +433,7 @@ async fn register(
     Json(payload): Json<RegisterReq>,
 ) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)> {
     let email = payload.email.trim().to_lowercase();
+    check_rate_limit(&state, &format!("register:{}", email), 10, 60).await?;
     let name = payload.name.trim();
     if name.is_empty() || !email.contains('@') || payload.password.len() < 6 {
         return Err((
@@ -372,6 +477,7 @@ async fn login(
     Json(payload): Json<LoginReq>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     let email = payload.email.trim().to_lowercase();
+    check_rate_limit(&state, &format!("login:{}", email), 15, 60).await?;
     let user = sqlx::query_as::<_, UserAuth>(
         "SELECT id, name, email, password_hash, created_at FROM users WHERE email = ?",
     )
@@ -418,6 +524,7 @@ async fn forgot_password(
     Json(payload): Json<ForgotReq>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     let email = payload.email.trim().to_lowercase();
+    check_rate_limit(&state, &format!("forgot:{}", email), 5, 60).await?;
     let row = sqlx::query_as::<_, (String,)>("SELECT id FROM users WHERE email = ?")
         .bind(&email)
         .fetch_optional(&state.db)
@@ -433,7 +540,9 @@ async fn forgot_password(
             .bind(&expires_at)
             .execute(&state.db)
             .await;
-        return Ok(Json(json!({ "message": "Token reset dibuat", "reset_token": token })));
+        if matches!(std::env::var("ALLOW_DEV_RESET_TOKEN").as_deref(), Ok("true") | Ok("1")) {
+            return Ok(Json(json!({ "message": "Token reset dibuat", "reset_token": token })));
+        }
     }
 
     Ok(Json(json!({ "message": "Jika email terdaftar, token reset telah dikirim" })))
@@ -443,6 +552,7 @@ async fn reset_password(
     State(state): State<AppState>,
     Json(payload): Json<ResetReq>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    check_rate_limit(&state, "reset:global", 10, 60).await?;
     if payload.new_password.len() < 6 {
         return Err((StatusCode::BAD_REQUEST, Json(json!({ "error": "Password minimal 6 karakter" }))));
     }
@@ -640,22 +750,17 @@ async fn delete_workflow(
 
 fn decrypt_secret(stored: &str) -> Option<String> {
     let (nonce_b64, ct_b64) = stored.split_once(':')?;
-    let raw_key = std::env::var("CREDENTIALS_KEY")
-        .unwrap_or_else(|_| "noctflow-dev-key-ganti-di-prod".to_string());
-    let key = Sha256::digest(raw_key.as_bytes());
+    let key = encryption_key_bytes();
     let cipher = Aes256Gcm::new_from_slice(&key).ok()?;
     let nonce_bytes = STANDARD.decode(nonce_b64).ok()?;
-    if nonce_bytes.len() != 12 {
-        return None;
-    }
-    let nonce = Nonce::from_slice(&nonce_bytes);
+    let nonce = Nonce::try_from(nonce_bytes.as_slice()).ok()?;
     let ct = STANDARD.decode(ct_b64).ok()?;
-    let plain = cipher.decrypt(nonce, ct.as_ref()).ok()?;
+    let plain = cipher.decrypt(&nonce, ct.as_ref()).ok()?;
     String::from_utf8(plain).ok()
 }
 
-async fn load_user_env(db: &SqlitePool, user_id: &str) -> std::collections::HashMap<String, String> {
-    let mut env = std::collections::HashMap::new();
+async fn load_user_env(db: &SqlitePool, user_id: &str) -> HashMap<String, String> {
+    let mut env = HashMap::new();
     let rows = sqlx::query_as::<_, (String, String)>(
         "SELECT name, secret FROM credentials WHERE user_id = ?",
     )
@@ -671,18 +776,24 @@ async fn load_user_env(db: &SqlitePool, user_id: &str) -> std::collections::Hash
     env
 }
 
-async fn run_and_store(db: &SqlitePool, wf: &Workflow, input: Value, live_logs: Option<&std::sync::Arc<tokio::sync::Mutex<std::collections::VecDeque<String>>>>) -> Result<Execution, StatusCode> {
+async fn run_and_store(
+    db: &SqlitePool,
+    wf: &Workflow,
+    input: Value,
+    live_logs: Option<&Arc<Mutex<HashMap<String, VecDeque<String>>>>>,
+) -> Result<Execution, StatusCode> {
     let input_json = serde_json::to_string(&input).unwrap_or_else(|_| "null".to_string());
     let env = load_user_env(db, &wf.user_id).await;
     let start = std::time::Instant::now();
     let (status, logs) = engine::run_workflow(&wf.nodes_json, &wf.edges_json, input, &env).await;
     let duration_ms = start.elapsed().as_millis() as i64;
-    let logs_json = serde_json::to_string(&logs).unwrap_or_else(|_| "[]".to_string());
+    let raw_logs_json = serde_json::to_string(&logs).unwrap_or_else(|_| "[]".to_string());
+    let logs_json = engine::redact_secrets(&raw_logs_json, &env);
 
     let exec = Execution {
         id: Uuid::new_v4().to_string(),
         workflow_id: wf.id.clone(),
-        input_json: input_json.clone(),
+        input_json: engine::redact_secrets(&input_json, &env),
         status,
         logs_json,
         duration_ms,
@@ -705,9 +816,13 @@ async fn run_and_store(db: &SqlitePool, wf: &Workflow, input: Value, live_logs: 
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     if let Some(buf) = live_logs {
-        let mut q = buf.lock().await;
+        let mut map = buf.lock().await;
+        let q = map.entry(wf.user_id.clone()).or_insert_with(|| VecDeque::with_capacity(200));
         for l in &logs {
-            let line = format!("[{}] {} ({}): {}", wf.name, l.node_id, l.status, l.output);
+            let line = engine::redact_secrets(
+                &format!("[{}] {} ({}): {}", wf.name, l.node_id, l.status, l.output),
+                &env,
+            );
             if q.len() >= 200 {
                 q.pop_front();
             }
@@ -747,9 +862,12 @@ async fn webhook_trigger(
     Path(id): Path<String>,
     body: Option<Json<Value>>,
 ) -> Result<Json<Execution>, StatusCode> {
+    if check_rate_limit(&state, &format!("webhook:{}", id), 60, 60).await.is_err() {
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
     let wf = sqlx::query_as::<_, Workflow>(
         "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at
-         FROM workflows WHERE id = ?",
+         FROM workflows WHERE id = ? AND active = 1",
     )
     .bind(&id)
     .fetch_optional(&state.db)
@@ -771,6 +889,7 @@ async fn custom_hook_trigger(
     if target.is_empty() {
         return Err((StatusCode::BAD_REQUEST, Json(json!({ "error": "Webhook path kosong" }))));
     }
+    check_rate_limit(&state, &format!("hook:{}", target), 60, 60).await?;
 
     let rows = sqlx::query_as::<_, Workflow>(
         "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at
@@ -862,17 +981,17 @@ async fn list_credentials(
 }
 
 fn encrypt_secret(plain: &str) -> Result<String, (StatusCode, Json<Value>)> {
-    let raw_key = std::env::var("CREDENTIALS_KEY")
-        .unwrap_or_else(|_| "noctflow-dev-key-ganti-di-prod".to_string());
-    let key = Sha256::digest(raw_key.as_bytes());
+    let key = encryption_key_bytes();
     let cipher = Aes256Gcm::new_from_slice(&key)
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Key enkripsi tidak valid" }))))?;
-    let nonce_id = Uuid::new_v4();
-    let nonce = Nonce::from_slice(&nonce_id.as_bytes()[..12]);
+    let mut nonce_bytes = [0u8; 12];
+    rand::rngs::OsRng.fill_bytes(&mut nonce_bytes);
+    let nonce = Nonce::try_from(&nonce_bytes[..])
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Gagal membuat nonce" }))))?;
     let ct = cipher
         .encrypt(&nonce, plain.as_bytes())
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Gagal enkripsi secret" }))))?;
-    Ok(format!("{}:{}", STANDARD.encode(nonce), STANDARD.encode(ct)))
+    Ok(format!("{}:{}", STANDARD.encode(nonce_bytes), STANDARD.encode(ct)))
 }
 
 async fn create_credential(
@@ -1004,9 +1123,10 @@ async fn github_auth_callback(
         .ok()
         .flatten();
 
+    let enc_gh_token = encrypt_secret(gh_token).ok().unwrap_or_default();
     let user_id = if let Some(id) = existing {
         let _ = sqlx::query("UPDATE users SET github_token = ?, github_username = ? WHERE id = ?")
-            .bind(gh_token)
+            .bind(&enc_gh_token)
             .bind(&gh_login)
             .bind(&id)
             .execute(&state.db)
@@ -1021,7 +1141,7 @@ async fn github_auth_callback(
         .bind(&id)
         .bind(&gh_name)
         .bind(&email)
-        .bind(gh_token)
+        .bind(&enc_gh_token)
         .bind(&gh_login)
         .bind(&now)
         .execute(&state.db)
@@ -1029,14 +1149,9 @@ async fn github_auth_callback(
         id
     };
 
-    let sess_token = uuid::Uuid::new_v4().to_string();
-    let now = chrono::Utc::now().to_rfc3339();
-    let _ = sqlx::query("INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)")
-        .bind(&sess_token)
-        .bind(&user_id)
-        .bind(&now)
-        .execute(&state.db)
-        .await;
+    let Ok(sess_token) = create_session(&state.db, &user_id).await else {
+        return axum::response::Redirect::temporary(&format!("{}?gh_error=session", frontend));
+    };
 
     axum::response::Redirect::temporary(&format!("{}?gh_token={}", frontend, sess_token))
 }
@@ -1048,13 +1163,14 @@ async fn push_workflow_github(
     Json(payload): Json<PushGithubReq>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     let user = require_user(&state, &headers).await?;
-    let gh_token = sqlx::query_scalar::<_, String>("SELECT github_token FROM users WHERE id = ?")
+    let stored_gh_token = sqlx::query_scalar::<_, String>("SELECT github_token FROM users WHERE id = ?")
         .bind(&user.id)
         .fetch_optional(&state.db)
         .await
         .ok()
         .flatten()
         .unwrap_or_default();
+    let gh_token = decrypt_secret(&stored_gh_token).unwrap_or_default();
 
     if gh_token.is_empty() {
         return Err((StatusCode::BAD_REQUEST, Json(json!({ "error": "Akun belum terhubung dengan GitHub" }))));
@@ -1123,9 +1239,8 @@ async fn push_workflow_github(
         .map_err(|e| (StatusCode::BAD_GATEWAY, Json(json!({ "error": e.to_string() }))))?;
 
     let status = put_res.status();
-    let data = put_res.json::<Value>().await.unwrap_or(json!({}));
     if !status.is_success() {
-        return Err((StatusCode::BAD_GATEWAY, Json(json!({ "error": "Gagal push ke GitHub", "detail": data }))));
+        return Err((StatusCode::BAD_GATEWAY, Json(json!({ "error": "Gagal push ke GitHub" }))));
     }
 
     Ok(Json(json!({ "ok": true, "path": file_path, "repo": payload.repo })))
@@ -1289,7 +1404,16 @@ Use string IDs for nodes and edges, and vertical spacing of ~140px on y axis."#;
         30,
     )
     .await
-    .map_err(|e| (StatusCode::BAD_GATEWAY, Json(json!({ "error": e }))))?;
+    .map_err(|e| {
+        let mut temp_env = HashMap::new();
+        if !api_key.is_empty() {
+            temp_env.insert("key".to_string(), api_key.clone());
+        }
+        (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({ "error": engine::redact_secrets(&e, &temp_env) })),
+        )
+    })?;
 
     let cleaned = strip_code_fences(&raw_content);
     let parsed: Value = serde_json::from_str(cleaned).map_err(|e| {
@@ -1345,18 +1469,197 @@ async fn test_single_node(
     })))
 }
 
+#[derive(Debug, Deserialize)]
+struct BugReportReq {
+    title: String,
+    description: String,
+    #[serde(default)]
+    steps: Option<String>,
+    #[serde(default)]
+    meta: Option<String>,
+}
+
+fn encode_uri_component(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for b in input.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b' ' => out.push_str("%20"),
+            _ => out.push_str(&format!("%{:02X}", b)),
+        }
+    }
+    out
+}
+
+async fn submit_bug_report(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<BugReportReq>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let title = payload.title.trim();
+    let description = payload.description.trim();
+    if title.is_empty() || description.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Judul dan deskripsi bug wajib diisi" })),
+        ));
+    }
+    if title.chars().count() > 160 || description.chars().count() > 3000 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Judul maks 160 karakter dan deskripsi maks 3000 karakter" })),
+        ));
+    }
+
+    let user_opt = require_user(&state, &headers).await.ok();
+    let reporter_key = user_opt
+        .as_ref()
+        .map(|u| u.id.clone())
+        .unwrap_or_else(|| "anon".to_string());
+    let reporter_label = user_opt
+        .as_ref()
+        .map(|u| format!("{} <{}>", u.name, u.email))
+        .unwrap_or_else(|| "Anonim".to_string());
+
+    check_rate_limit(&state, &format!("bug:{}", reporter_key), 4, 60).await?;
+
+    let steps = payload
+        .steps
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.chars().take(2000).collect::<String>());
+    let meta = payload
+        .meta
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.chars().take(400).collect::<String>());
+
+    let mut message = format!(
+        "[NoctFlow Bug Report]\nJudul: {}\nPelapor: {}\n\nDeskripsi:\n{}",
+        title, reporter_label, description
+    );
+    if let Some(ref st) = steps {
+        message.push_str(&format!("\n\nLangkah Reproduksi:\n{}", st));
+    }
+    if let Some(ref mt) = meta {
+        message.push_str(&format!("\n\nInfo:\n{}", mt));
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .unwrap_or_default();
+
+    let mut delivered = false;
+
+    if let Ok(webhook_url) = std::env::var("BUG_WEBHOOK_URL") {
+        let trimmed = webhook_url.trim();
+        if !trimmed.is_empty() {
+            let discord_text: String = message.chars().take(1950).collect();
+            if let Ok(resp) = client
+                .post(trimmed)
+                .json(&json!({ "content": discord_text }))
+                .send()
+                .await
+            {
+                if resp.status().is_success() {
+                    delivered = true;
+                }
+            }
+        }
+    }
+
+    if let (Ok(tg_token), Ok(tg_chat)) = (
+        std::env::var("BUG_TELEGRAM_TOKEN"),
+        std::env::var("BUG_TELEGRAM_CHAT_ID"),
+    ) {
+        let token_t = tg_token.trim();
+        let chat_t = tg_chat.trim();
+        if !token_t.is_empty() && !chat_t.is_empty() {
+            let tg_url = format!("https://api.telegram.org/bot{}/sendMessage", token_t);
+            let tg_text: String = message.chars().take(3800).collect();
+            if let Ok(resp) = client
+                .post(&tg_url)
+                .json(&json!({ "chat_id": chat_t, "text": tg_text }))
+                .send()
+                .await
+            {
+                if resp.status().is_success() {
+                    delivered = true;
+                }
+            }
+        }
+    }
+
+    let issue_body = {
+        let mut b = format!("**Deskripsi**\n{}\n", description);
+        if let Some(st) = steps {
+            b.push_str(&format!("\n**Langkah Reproduksi**\n{}\n", st));
+        }
+        if let Some(mt) = meta {
+            b.push_str(&format!("\n**Info**\n{}\n", mt));
+        }
+        b
+    };
+    let fallback_url = format!(
+        "https://github.com/N0CT1C-S/NoctFlow/issues/new?title={}&body={}",
+        encode_uri_component(title),
+        encode_uri_component(&issue_body)
+    );
+
+    Ok(Json(json!({
+        "ok": true,
+        "delivered": delivered,
+        "fallback_url": fallback_url
+    })))
+}
+
 async fn latest_live_logs(
     State(state): State<AppState>,
-) -> Json<Vec<String>> {
+    headers: HeaderMap,
+) -> Result<Json<Vec<String>>, (StatusCode, Json<Value>)> {
+    let user = require_user(&state, &headers).await?;
     let logs = state.live_logs.lock().await;
-    Json(logs.iter().cloned().collect())
+    let user_logs = logs
+        .get(&user.id)
+        .map(|q| q.iter().cloned().collect())
+        .unwrap_or_default();
+    Ok(Json(user_logs))
 }
 
 #[tokio::main]
 async fn main() {
+    let _ = encryption_key_bytes();
     let db = init_db().await;
-    let live_logs = std::sync::Arc::new(tokio::sync::Mutex::new(std::collections::VecDeque::with_capacity(200)));
-    let state = AppState { db, live_logs };
+    let live_logs = Arc::new(Mutex::new(HashMap::new()));
+    let rate_limits = Arc::new(Mutex::new(HashMap::new()));
+    let state = AppState { db, live_logs, rate_limits };
+
+    let allowed_origins: Vec<HeaderValue> = std::env::var("ALLOWED_ORIGINS")
+        .or_else(|_| std::env::var("ALLOWED_ORIGIN"))
+        .unwrap_or_else(|_| "http://localhost:5173".to_string())
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "*")
+        .filter_map(|s| s.parse::<HeaderValue>().ok())
+        .collect();
+
+    let cors = if allowed_origins.is_empty() {
+        CorsLayer::new()
+            .allow_origin("http://localhost:5173".parse::<HeaderValue>().expect("origin tidak valid"))
+    } else {
+        CorsLayer::new().allow_origin(allowed_origins)
+    }
+    .allow_methods([
+        axum::http::Method::GET,
+        axum::http::Method::POST,
+        axum::http::Method::PUT,
+        axum::http::Method::DELETE,
+        axum::http::Method::OPTIONS,
+    ])
+    .allow_headers([axum::http::header::AUTHORIZATION, axum::http::header::CONTENT_TYPE]);
 
     let app = Router::new()
         .route("/api/auth/register", post(register))
@@ -1380,19 +1683,11 @@ async fn main() {
         .route("/api/executions", get(list_all_executions))
         .route("/api/credentials", get(list_credentials).post(create_credential))
         .route("/api/credentials/:id", delete(delete_credential))
+        .route("/api/bug-report", post(submit_bug_report))
         .route("/api/hooks/*path", post(custom_hook_trigger))
         .route("/webhook/:id", post(webhook_trigger))
-        .layer(
-            CorsLayer::new()
-                .allow_origin(
-                    std::env::var("ALLOWED_ORIGIN")
-                        .unwrap_or_else(|_| "http://localhost:5173".to_string())
-                        .parse::<HeaderValue>()
-                        .expect("ALLOWED_ORIGIN tidak valid"),
-                )
-                .allow_methods(Any)
-                .allow_headers([axum::http::header::AUTHORIZATION, axum::http::header::CONTENT_TYPE]),
-        )
+        .layer(middleware::from_fn(security_headers_middleware))
+        .layer(cors)
         .with_state(state.clone());
 
     let sched_db = state.db.clone();

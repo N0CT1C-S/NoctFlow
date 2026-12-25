@@ -55,6 +55,7 @@ fn lookup_path<'a>(ctx: &'a Value, path: &str) -> Option<&'a Value> {
 }
 
 const MAX_OUTPUT_CHARS: usize = 4000;
+const MAX_BODY_BYTES: usize = 1_048_576;
 
 fn truncate_output(s: String) -> String {
     if s.chars().count() <= MAX_OUTPUT_CHARS {
@@ -62,6 +63,126 @@ fn truncate_output(s: String) -> String {
     }
     let truncated: String = s.chars().take(MAX_OUTPUT_CHARS).collect();
     format!("{}\n... [terpotong, >{} karakter]", truncated, MAX_OUTPUT_CHARS)
+}
+
+fn redact_pattern_prefix(input: &str, prefix: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(idx) = rest.find(prefix) {
+        out.push_str(&rest[..idx]);
+        out.push_str(prefix);
+        let after = &rest[idx + prefix.len()..];
+        let token_len = after
+            .bytes()
+            .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-' || *b == b'.' || *b == b':')
+            .count();
+        if token_len >= 6 {
+            out.push_str("[REDACTED]");
+            rest = &after[token_len..];
+        } else {
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+pub fn redact_secrets(input: &str, env: &HashMap<String, String>) -> String {
+    let mut out = input.to_string();
+    for secret in env.values() {
+        let trimmed = secret.trim();
+        if trimmed.len() >= 4 {
+            out = out.replace(trimmed, "[REDACTED]");
+        }
+    }
+    out = redact_pattern_prefix(&out, "Bearer ");
+    out = redact_pattern_prefix(&out, "sk-");
+    out = redact_pattern_prefix(&out, "ghp_");
+    out = redact_pattern_prefix(&out, "github_pat_");
+    out = redact_pattern_prefix(&out, "bot");
+    out
+}
+
+fn is_private_ip(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(v4) => {
+            v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_multicast()
+                || v4.is_broadcast()
+                || v4.octets() == [169, 254, 169, 254]
+                || (v4.octets()[0] == 100 && (64..=127).contains(&v4.octets()[1]))
+        }
+        std::net::IpAddr::V6(v6) => {
+            let segs = v6.segments();
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || (segs[0] & 0xfe00) == 0xfc00
+                || (segs[0] & 0xffc0) == 0xfe80
+        }
+    }
+}
+
+fn allow_local_requests() -> bool {
+    matches!(
+        std::env::var("ALLOW_LOCAL_REQUESTS").as_deref(),
+        Ok("true") | Ok("1") | Ok("TRUE")
+    )
+}
+
+fn validate_safe_url(raw_url: &str) -> Result<reqwest::Url, String> {
+    let parsed = reqwest::Url::parse(raw_url.trim())
+        .map_err(|_| "URL tidak valid".to_string())?;
+    match parsed.scheme() {
+        "http" | "https" => {}
+        _ => return Err("Hanya protokol http/https yang diizinkan".to_string()),
+    }
+    if allow_local_requests() {
+        return Ok(parsed);
+    }
+    let Some(host) = parsed.host_str() else {
+        return Err("Host URL tidak valid".to_string());
+    };
+    let lower = host.to_lowercase();
+    if lower == "localhost"
+        || lower.ends_with(".localhost")
+        || lower == "0.0.0.0"
+        || lower == "169.254.169.254"
+        || lower == "metadata.google.internal"
+    {
+        return Err("Akses ke host lokal/metadata diblokir demi keamanan".to_string());
+    }
+    if let Ok(ip) = lower.trim_matches(['[', ']']).parse::<std::net::IpAddr>() {
+        if is_private_ip(ip) {
+            return Err("Akses ke IP privat/lokal diblokir demi keamanan".to_string());
+        }
+    }
+    Ok(parsed)
+}
+
+async fn read_body_limited(mut resp: reqwest::Response) -> Result<String, String> {
+    if let Some(len) = resp.content_length() {
+        if len as usize > MAX_BODY_BYTES {
+            return Err("Ukuran respons melebihi batas maksimum 1 MB".to_string());
+        }
+    }
+    let mut buf = Vec::new();
+    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+        if buf.len() + chunk.len() > MAX_BODY_BYTES {
+            return Err("Ukuran respons melebihi batas maksimum 1 MB".to_string());
+        }
+        buf.extend_from_slice(&chunk);
+    }
+    Ok(String::from_utf8_lossy(&buf).to_string())
+}
+
+fn shell_node_enabled() -> bool {
+    matches!(
+        std::env::var("ENABLE_SHELL_NODE").as_deref(),
+        Ok("true") | Ok("1") | Ok("TRUE")
+    )
 }
 
 fn render_template(tpl: &str, ctx: &Value, env: &HashMap<String, String>) -> String {
@@ -148,13 +269,14 @@ pub async fn call_chat_completions(
     }
 
     let endpoint = format!("{}/chat/completions", base);
+    let safe_url = validate_safe_url(&endpoint)?;
     let mut messages = Vec::new();
     if !system_prompt.trim().is_empty() {
         messages.push(json!({ "role": "system", "content": system_prompt.trim() }));
     }
     messages.push(json!({ "role": "user", "content": user_prompt }));
 
-    let mut req = client.post(&endpoint).json(&json!({
+    let mut req = client.post(safe_url).json(&json!({
         "model": model.trim(),
         "messages": messages
     }));
@@ -166,7 +288,7 @@ pub async fn call_chat_completions(
     match timeout(Duration::from_secs(clamped), req.send()).await {
         Ok(Ok(resp)) => {
             let status = resp.status();
-            let text = resp.text().await.unwrap_or_default();
+            let text = read_body_limited(resp).await?;
             if !status.is_success() {
                 return Err(truncate_output(format!("AI HTTP {}: {}", status.as_u16(), text)));
             }
@@ -277,7 +399,7 @@ async fn execute_node(
                         match timeout(Duration::from_secs(timeout_secs), fut).await {
                             Ok(Ok(resp)) => {
                                 let status = resp.status();
-                                let text = truncate_output(resp.text().await.unwrap_or_default());
+                                let text = truncate_output(read_body_limited(resp).await.unwrap_or_default());
                                 if status.is_success() {
                                     Ok(serde_json::from_str::<Value>(&text).unwrap_or_else(|_| json!(text)))
                                 } else {
@@ -293,6 +415,8 @@ async fn execute_node(
                     let webhook_url = render_template(raw_url, context, env);
                     if webhook_url.trim().is_empty() {
                         Err("Webhook URL Discord wajib diisi".to_string())
+                    } else if let Err(e) = validate_safe_url(&webhook_url) {
+                        Err(e)
                     } else {
                         let fut = client
                             .post(webhook_url.trim())
@@ -301,7 +425,7 @@ async fn execute_node(
                         match timeout(Duration::from_secs(timeout_secs), fut).await {
                             Ok(Ok(resp)) => {
                                 let status = resp.status();
-                                let text = truncate_output(resp.text().await.unwrap_or_default());
+                                let text = truncate_output(read_body_limited(resp).await.unwrap_or_default());
                                 if status.is_success() {
                                     Ok(json!({ "ok": true, "provider": "discord", "status": status.as_u16() }))
                                 } else {
@@ -348,6 +472,8 @@ async fn execute_node(
                 let url = render_template(raw_url, context, env);
                 if url.trim().is_empty() {
                     Err("URL tidak boleh kosong".to_string())
+                } else if let Err(e) = validate_safe_url(&url) {
+                    Err(e)
                 } else {
                     let method = node
                         .data
@@ -388,7 +514,7 @@ async fn execute_node(
                     match timeout(Duration::from_secs(timeout_secs), req.send()).await {
                         Ok(Ok(resp)) => {
                             let status = resp.status();
-                            let text = truncate_output(resp.text().await.unwrap_or_default());
+                            let text = truncate_output(read_body_limited(resp).await.unwrap_or_default());
                             if status.is_success() {
                                 let val = serde_json::from_str::<Value>(&text).unwrap_or_else(|_| json!(text));
                                 Ok(val)
@@ -422,17 +548,21 @@ async fn execute_node(
                     ":(){",
                     "dd if=",
                 ];
-                if cmd.trim().is_empty() {
+                if !shell_node_enabled() {
+                    Err("Shell node dinonaktifkan. Set ENABLE_SHELL_NODE=true untuk mengaktifkan di mode lokal/self-hosted.".to_string())
+                } else if cmd.trim().is_empty() {
                     Err("Command tidak boleh kosong".to_string())
                 } else if blocked.iter().any(|&b| lower.contains(b)) {
                     Err("Command diblokir demi keamanan".to_string())
                 } else {
-                    match timeout(
-                        Duration::from_secs(timeout_secs),
-                        Command::new("sh").arg("-c").arg(&cmd).output(),
-                    )
-                    .await
-                    {
+                    let mut command = Command::new("sh");
+                    command.arg("-c").arg(&cmd).env_clear();
+                    for key in ["PATH", "HOME", "LANG", "TERM"] {
+                        if let Ok(val) = std::env::var(key) {
+                            command.env(key, val);
+                        }
+                    }
+                    match timeout(Duration::from_secs(timeout_secs), command.output()).await {
                         Ok(Ok(out)) => {
                             let stdout = truncate_output(String::from_utf8_lossy(&out.stdout).trim().to_string());
                             let stderr = truncate_output(String::from_utf8_lossy(&out.stderr).trim().to_string());
@@ -486,13 +616,13 @@ pub async fn run_single_node(
             node_id: node.id,
             node_type: node.node_type,
             status: "ok".to_string(),
-            output: truncate_output(out.to_string()),
+            output: redact_secrets(&truncate_output(out.to_string()), env),
         },
         Err(err) => NodeLog {
             node_id: node.id,
             node_type: node.node_type,
             status: "error".to_string(),
-            output: truncate_output(err),
+            output: redact_secrets(&truncate_output(err), env),
         },
     }
 }
@@ -588,7 +718,7 @@ pub async fn run_workflow(
                     node_id: node.id.clone(),
                     node_type: node.node_type.clone(),
                     status: "ok".to_string(),
-                    output: truncate_output(out.to_string()),
+                    output: redact_secrets(&truncate_output(out.to_string()), env),
                 });
                 for edge in edges.iter().filter(|e| {
                     e.source == node.id && e.source_handle.as_deref() != Some("error")
@@ -597,7 +727,7 @@ pub async fn run_workflow(
                 }
             }
             Err(err) => {
-                let truncated_err = truncate_output(err.clone());
+                let truncated_err = redact_secrets(&truncate_output(err.clone()), env);
                 logs.push(NodeLog {
                     node_id: node.id.clone(),
                     node_type: node.node_type.clone(),
