@@ -63,6 +63,7 @@ use uuid::Uuid;
 #[derive(Clone)]
 struct AppState {
     db: SqlitePool,
+    live_logs: std::sync::Arc<tokio::sync::Mutex<std::collections::VecDeque<String>>>,
 }
 
 #[derive(Debug, Serialize, FromRow)]
@@ -1072,10 +1073,19 @@ async fn replay_execution(
     Ok(Json(exec))
 }
 
+
+async fn latest_live_logs(
+    State(state): State<AppState>,
+) -> Json<Vec<String>> {
+    let logs = state.live_logs.lock().await;
+    Json(logs.iter().cloned().collect())
+}
+
 #[tokio::main]
 async fn main() {
     let db = init_db().await;
-    let state = AppState { db };
+    let live_logs = std::sync::Arc::new(tokio::sync::Mutex::new(std::collections::VecDeque::with_capacity(200)));
+    let state = AppState { db, live_logs };
 
     let app = Router::new()
         .route("/api/auth/register", post(register))
@@ -1093,6 +1103,7 @@ async fn main() {
         .route("/api/workflows/:id/run", post(execute_workflow))
         .route("/api/workflows/:id/executions", get(list_executions))
         .route("/api/executions/:id/replay", post(replay_execution))
+        .route("/api/executions/live-logs", get(latest_live_logs))
         .route("/api/executions", get(list_all_executions))
         .route("/api/credentials", get(list_credentials).post(create_credential))
         .route("/api/credentials/:id", delete(delete_credential))
