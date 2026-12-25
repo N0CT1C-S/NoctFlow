@@ -56,6 +56,7 @@
   let showPass = $state(false);
   let authLoading = $state(false);
   let authError = $state('');
+  let confirmDeleteId = $state(null);
   let authInfo = $state('');
 
   let nav = $state('editor');
@@ -407,7 +408,14 @@
 
   async function deleteWorkflow(id, e) {
     if (e) e.stopPropagation();
-    if (!confirm('Hapus workflow ini secara permanen?')) return;
+    confirmDeleteId = id;
+    return;
+  }
+
+  async function executeDeleteWorkflow() {
+    const id = confirmDeleteId;
+    if (!id) return;
+    confirmDeleteId = null;
     const res = await fetch(`${apiUrl}/api/workflows/${id}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` }
@@ -1416,5 +1424,30 @@
         <span>{toast.msg}</span>
       </div>
     {/if}
+  </div>
+{/if}
+
+{#if confirmDeleteId}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(4px);">
+    <div class="w-full max-w-sm rounded-xl border p-5" style="background: var(--surface); border-color: var(--border-strong); color: var(--text);">
+      <h3 class="text-sm font-semibold">Hapus workflow?</h3>
+      <p class="mt-1.5 text-xs" style="color: var(--text-muted);">Data workflow ini bakal dihapus permanen dan tidak bisa dikembalikan.</p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button
+          onclick={() => (confirmDeleteId = null)}
+          class="px-3 py-1.5 text-xs rounded-lg border"
+          style="border-color: var(--border-strong); color: var(--text-muted);"
+        >
+          Batal
+        </button>
+        <button
+          onclick={executeDeleteWorkflow}
+          class="px-3 py-1.5 text-xs font-medium rounded-lg"
+          style="background: #D95F2B; color: #F4F6F8;"
+        >
+          Hapus
+        </button>
+      </div>
+    </div>
   </div>
 {/if}
