@@ -188,7 +188,36 @@ pub async fn run_workflow(nodes_json: &str, edges_json: &str, input: Value) -> (
             continue;
         }
 
-        let result: Result<Value, String> = match node.node_type.as_str() {
+        let max_retries = node.data.get("retries").and_then(|v| v.as_u64()).unwrap_or(0).min(5);
+        let retry_delay_ms = node.data.get("retry_delay_ms").and_then(|v| v.as_u64()).unwrap_or(1000).min(10000);
+        let continue_on_fail = node.data.get("continue_on_fail").and_then(|v| v.as_bool()).unwrap_or(false);
+
+        let mut attempt = 0u64;
+        let result: Result<Value, String> = loop {
+            let step_res: Result<Value, String> = match node.node_type.as_str() {
+            "wait" => {
+                let secs = node.data.get("seconds").and_then(|v| v.as_u64()).unwrap_or(1).min(60);
+                tokio::time::sleep(Duration::from_secs(secs)).await;
+                Ok(context.clone())
+            }
+            "set" => {
+                let raw_json = node.data.get("json").and_then(|v| v.as_str()).unwrap_or("{}");
+                let rendered = render_template(raw_json, &context);
+                match serde_json::from_str::<Value>(&rendered) {
+                    Ok(Value::Object(patch)) => {
+                        let mut base = match context.clone() {
+                            Value::Object(m) => m,
+                            _ => serde_json::Map::new(),
+                        };
+                        for (k, v) in patch {
+                            base.insert(k, v);
+                        }
+                        Ok(Value::Object(base))
+                    }
+                    Ok(other) => Ok(other),
+                    Err(e) => Err(format!("JSON Set tidak valid: {}", e)),
+                }
+            }
             "http_request" => {
                 let raw_url = node.data.get("url").and_then(|v| v.as_str()).unwrap_or("");
                 let url = render_template(raw_url, &context);
@@ -287,6 +316,12 @@ pub async fn run_workflow(nodes_json: &str, edges_json: &str, input: Value) -> (
             }
             _ => Ok(context.clone()),
         };
+            if step_res.is_ok() || attempt >= max_retries {
+                break step_res;
+            }
+            attempt += 1;
+            tokio::time::sleep(Duration::from_millis(retry_delay_ms)).await;
+        };
 
         match result {
             Ok(out) => {
@@ -305,9 +340,16 @@ pub async fn run_workflow(nodes_json: &str, edges_json: &str, input: Value) -> (
                     node_id: node.id.clone(),
                     node_type: node.node_type.clone(),
                     status: "error".to_string(),
-                    output: err,
+                    output: err.clone(),
                 });
-                return ("failed".to_string(), logs);
+                if continue_on_fail {
+                    let err_ctx = json!({ "error": err });
+                    for edge in edges.iter().filter(|e| e.source == node.id) {
+                        queue.push_back((edge.target.clone(), err_ctx.clone()));
+                    }
+                } else {
+                    return ("failed".to_string(), logs);
+                }
             }
         }
     }
