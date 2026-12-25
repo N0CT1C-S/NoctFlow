@@ -1,3 +1,45 @@
+fn cron_match_field(field: &str, val: u32) -> bool {
+    let f = field.trim();
+    if f == "*" {
+        return true;
+    }
+    for part in f.split(',') {
+        let part = part.trim();
+        if let Some(step_str) = part.strip_prefix("*/") {
+            if let Ok(step) = step_str.parse::<u32>() {
+                if step > 0 && val % step == 0 {
+                    return true;
+                }
+            }
+        } else if let Some((a, b)) = part.split_once('-') {
+            if let (Ok(start), Ok(end)) = (a.trim().parse::<u32>(), b.trim().parse::<u32>()) {
+                if val >= start && val <= end {
+                    return true;
+                }
+            }
+        } else if let Ok(n) = part.parse::<u32>() {
+            if val == n {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn cron_matches_now(expr: &str, now: chrono::DateTime<chrono::Utc>) -> bool {
+    let parts: Vec<&str> = expr.split_whitespace().collect();
+    if parts.len() != 5 {
+        return false;
+    }
+    use chrono::{Datelike, Timelike};
+    let dow = now.weekday().num_days_from_sunday();
+    cron_match_field(parts[0], now.minute())
+        && cron_match_field(parts[1], now.hour())
+        && cron_match_field(parts[2], now.day())
+        && cron_match_field(parts[3], now.month())
+        && cron_match_field(parts[4], dow)
+}
+
 use aes_gcm::{aead::{Aead, KeyInit}, Aes256Gcm, Nonce};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 mod engine;
@@ -49,6 +91,7 @@ struct Workflow {
     edges_json: String,
     active: i64,
     interval_secs: i64,
+    cron_expr: String,
     created_at: String,
 }
 
@@ -103,6 +146,7 @@ struct CreateWorkflow {
     active: Option<i64>,
     #[serde(default)]
     interval_secs: Option<i64>,
+    cron_expr: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -174,6 +218,8 @@ async fn init_db() -> SqlitePool {
             name TEXT NOT NULL,
             email TEXT UNIQUE NOT NULL,
             password_hash TEXT NOT NULL,
+            github_token TEXT NOT NULL DEFAULT '',
+            github_username TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL
         )",
     )
@@ -212,6 +258,7 @@ async fn init_db() -> SqlitePool {
             edges_json TEXT NOT NULL,
             active INTEGER NOT NULL DEFAULT 1,
             interval_secs INTEGER NOT NULL DEFAULT 0,
+            cron_expr TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL
         )",
     )
@@ -219,6 +266,9 @@ async fn init_db() -> SqlitePool {
     .await
     .expect("gagal buat tabel workflows");
     let _ = sqlx::query("ALTER TABLE workflows ADD COLUMN interval_secs INTEGER NOT NULL DEFAULT 0").execute(&pool).await;
+    let _ = sqlx::query("ALTER TABLE workflows ADD COLUMN cron_expr TEXT NOT NULL DEFAULT ''").execute(&pool).await;
+    let _ = sqlx::query("ALTER TABLE users ADD COLUMN github_token TEXT NOT NULL DEFAULT ''").execute(&pool).await;
+    let _ = sqlx::query("ALTER TABLE users ADD COLUMN github_username TEXT NOT NULL DEFAULT ''").execute(&pool).await;
 
     sqlx::query(
         "CREATE TABLE IF NOT EXISTS executions (
@@ -483,7 +533,7 @@ async fn list_workflows(
 ) -> Result<Json<Vec<Workflow>>, (StatusCode, Json<Value>)> {
     let user = require_user(&state, &headers).await?;
     let rows = sqlx::query_as::<_, Workflow>(
-        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, created_at
+        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at
          FROM workflows WHERE user_id = ? ORDER BY created_at DESC",
     )
     .bind(&user.id)
@@ -507,12 +557,13 @@ async fn create_workflow(
         edges_json: payload.edges_json,
         active: payload.active.unwrap_or(1),
         interval_secs: payload.interval_secs.unwrap_or(0).max(0),
+        cron_expr: payload.cron_expr.unwrap_or_default().trim().to_string(),
         created_at: Utc::now().to_rfc3339(),
     };
 
     sqlx::query(
-        "INSERT INTO workflows (id, user_id, name, nodes_json, edges_json, active, interval_secs, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO workflows (id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&wf.id)
     .bind(&wf.user_id)
@@ -521,6 +572,7 @@ async fn create_workflow(
     .bind(&wf.edges_json)
     .bind(wf.active)
     .bind(wf.interval_secs)
+    .bind(&wf.cron_expr)
     .bind(&wf.created_at)
     .execute(&state.db)
     .await
@@ -537,7 +589,7 @@ async fn update_workflow(
 ) -> Result<Json<Workflow>, (StatusCode, Json<Value>)> {
     let user = require_user(&state, &headers).await?;
     let res = sqlx::query(
-        "UPDATE workflows SET name = ?, nodes_json = ?, edges_json = ?, active = ?, interval_secs = ?
+        "UPDATE workflows SET name = ?, nodes_json = ?, edges_json = ?, active = ?, interval_secs = ?, cron_expr = ?
          WHERE id = ? AND user_id = ?",
     )
     .bind(payload.name.trim())
@@ -545,6 +597,7 @@ async fn update_workflow(
     .bind(&payload.edges_json)
     .bind(payload.active.unwrap_or(1))
     .bind(payload.interval_secs.unwrap_or(0).max(0))
+    .bind(payload.cron_expr.unwrap_or_default().trim().to_string())
     .bind(&id)
     .bind(&user.id)
     .execute(&state.db)
@@ -556,7 +609,7 @@ async fn update_workflow(
     }
 
     let wf = sqlx::query_as::<_, Workflow>(
-        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, created_at FROM workflows WHERE id = ?",
+        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at FROM workflows WHERE id = ?",
     )
     .bind(&id)
     .fetch_one(&state.db)
@@ -622,7 +675,7 @@ async fn execute_workflow(
 ) -> Result<Json<Execution>, (StatusCode, Json<Value>)> {
     let user = require_user(&state, &headers).await?;
     let wf = sqlx::query_as::<_, Workflow>(
-        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, created_at
+        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at
          FROM workflows WHERE id = ? AND user_id = ?",
     )
     .bind(&id)
@@ -645,7 +698,7 @@ async fn webhook_trigger(
     body: Option<Json<Value>>,
 ) -> Result<Json<Execution>, StatusCode> {
     let wf = sqlx::query_as::<_, Workflow>(
-        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, created_at
+        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at
          FROM workflows WHERE id = ?",
     )
     .bind(&id)
@@ -767,6 +820,217 @@ async fn delete_credential(
     Ok(StatusCode::NO_CONTENT)
 }
 
+
+#[derive(Debug, Deserialize)]
+struct GithubCallbackQuery {
+    code: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct PushGithubReq {
+    repo: String,
+    #[serde(default)]
+    path: Option<String>,
+    #[serde(default)]
+    branch: Option<String>,
+}
+
+async fn github_auth_redirect() -> axum::response::Redirect {
+    let client_id = std::env::var("GITHUB_CLIENT_ID").unwrap_or_default();
+    let redirect = std::env::var("GITHUB_REDIRECT_URI")
+        .unwrap_or_else(|_| "http://localhost:3000/api/auth/github/callback".to_string());
+    let url = format!(
+        "https://github.com/login/oauth/authorize?client_id={}&redirect_uri={}&scope=repo,read:user,user:email",
+        client_id, redirect
+    );
+    axum::response::Redirect::temporary(&url)
+}
+
+async fn github_auth_callback(
+    State(state): State<AppState>,
+    axum::extract::Query(q): axum::extract::Query<GithubCallbackQuery>,
+) -> axum::response::Redirect {
+    let frontend = std::env::var("FRONTEND_URL").unwrap_or_else(|_| "http://localhost:5173".to_string());
+    let client_id = std::env::var("GITHUB_CLIENT_ID").unwrap_or_default();
+    let client_secret = std::env::var("GITHUB_CLIENT_SECRET").unwrap_or_default();
+
+    let client = reqwest::Client::new();
+    let token_res = client
+        .post("https://github.com/login/oauth/access_token")
+        .header("Accept", "application/json")
+        .json(&json!({
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "code": q.code
+        }))
+        .send()
+        .await;
+
+    let Ok(resp) = token_res else {
+        return axum::response::Redirect::temporary(&format!("{}?gh_error=token_req", frontend));
+    };
+    let Ok(token_json) = resp.json::<Value>().await else {
+        return axum::response::Redirect::temporary(&format!("{}?gh_error=token_parse", frontend));
+    };
+    let Some(gh_token) = token_json.get("access_token").and_then(|v| v.as_str()) else {
+        return axum::response::Redirect::temporary(&format!("{}?gh_error=no_token", frontend));
+    };
+
+    let user_res = client
+        .get("https://api.github.com/user")
+        .header("User-Agent", "NoctFlow")
+        .bearer_auth(gh_token)
+        .send()
+        .await;
+    let Ok(u_resp) = user_res else {
+        return axum::response::Redirect::temporary(&format!("{}?gh_error=user_req", frontend));
+    };
+    let Ok(u_json) = u_resp.json::<Value>().await else {
+        return axum::response::Redirect::temporary(&format!("{}?gh_error=user_parse", frontend));
+    };
+
+    let gh_login = u_json.get("login").and_then(|v| v.as_str()).unwrap_or("github-user").to_string();
+    let gh_name = u_json.get("name").and_then(|v| v.as_str()).unwrap_or(&gh_login).to_string();
+    let email = u_json
+        .get("email")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_lowercase())
+        .unwrap_or_else(|| format!("{}@users.noreply.github.com", gh_login.to_lowercase()));
+
+    let existing = sqlx::query_scalar::<_, String>("SELECT id FROM users WHERE email = ?")
+        .bind(&email)
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten();
+
+    let user_id = if let Some(id) = existing {
+        let _ = sqlx::query("UPDATE users SET github_token = ?, github_username = ? WHERE id = ?")
+            .bind(gh_token)
+            .bind(&gh_login)
+            .bind(&id)
+            .execute(&state.db)
+            .await;
+        id
+    } else {
+        let id = uuid::Uuid::new_v4().to_string();
+        let now = chrono::Utc::now().to_rfc3339();
+        let _ = sqlx::query(
+            "INSERT INTO users (id, name, email, password_hash, github_token, github_username, created_at) VALUES (?, ?, ?, '', ?, ?, ?)",
+        )
+        .bind(&id)
+        .bind(&gh_name)
+        .bind(&email)
+        .bind(gh_token)
+        .bind(&gh_login)
+        .bind(&now)
+        .execute(&state.db)
+        .await;
+        id
+    };
+
+    let sess_token = uuid::Uuid::new_v4().to_string();
+    let now = chrono::Utc::now().to_rfc3339();
+    let _ = sqlx::query("INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)")
+        .bind(&sess_token)
+        .bind(&user_id)
+        .bind(&now)
+        .execute(&state.db)
+        .await;
+
+    axum::response::Redirect::temporary(&format!("{}?gh_token={}", frontend, sess_token))
+}
+
+async fn push_workflow_github(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(payload): Json<PushGithubReq>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let user = require_user(&state, &headers).await?;
+    let gh_token = sqlx::query_scalar::<_, String>("SELECT github_token FROM users WHERE id = ?")
+        .bind(&user.id)
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+
+    if gh_token.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, Json(json!({ "error": "Akun belum terhubung dengan GitHub" }))));
+    }
+
+    let wf = sqlx::query_as::<_, Workflow>(
+        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at FROM workflows WHERE id = ? AND user_id = ?",
+    )
+    .bind(&id)
+    .bind(&user.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({ "error": "Database error" }))))?
+    .ok_or_else(|| (StatusCode::NOT_FOUND, Json(json!({ "error": "Workflow tidak ditemukan" }))))?;
+
+    let content_json = serde_json::to_string_pretty(&json!({
+        "name": wf.name,
+        "active": wf.active,
+        "interval_secs": wf.interval_secs,
+        "cron_expr": wf.cron_expr,
+        "nodes": serde_json::from_str::<Value>(&wf.nodes_json).unwrap_or(json!([])),
+        "edges": serde_json::from_str::<Value>(&wf.edges_json).unwrap_or(json!([]))
+    }))
+    .unwrap_or_default();
+
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let encoded = STANDARD.encode(content_json.as_bytes());
+    let file_path = payload
+        .path
+        .unwrap_or_else(|| format!("workflows/{}.json", wf.id));
+    let branch = payload.branch.unwrap_or_else(|| "main".to_string());
+    let api_url = format!("https://api.github.com/repos/{}/contents/{}", payload.repo.trim(), file_path);
+
+    let client = reqwest::Client::new();
+    let existing_sha = client
+        .get(&api_url)
+        .header("User-Agent", "NoctFlow")
+        .bearer_auth(&gh_token)
+        .query(&[("ref", &branch)])
+        .send()
+        .await
+        .ok()
+        .and_then(|r| if r.status().is_success() { Some(r) } else { None });
+
+    let sha = match existing_sha {
+        Some(r) => r.json::<Value>().await.ok().and_then(|v| v.get("sha").and_then(|s| s.as_str()).map(|s| s.to_string())),
+        None => None,
+    };
+
+    let mut body = json!({
+        "message": format!("sync workflow {}", wf.name),
+        "content": encoded,
+        "branch": branch
+    });
+    if let Some(s) = sha {
+        body["sha"] = json!(s);
+    }
+
+    let put_res = client
+        .put(&api_url)
+        .header("User-Agent", "NoctFlow")
+        .bearer_auth(&gh_token)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| (StatusCode::BAD_GATEWAY, Json(json!({ "error": e.to_string() }))))?;
+
+    let status = put_res.status();
+    let data = put_res.json::<Value>().await.unwrap_or(json!({}));
+    if !status.is_success() {
+        return Err((StatusCode::BAD_GATEWAY, Json(json!({ "error": "Gagal push ke GitHub", "detail": data }))));
+    }
+
+    Ok(Json(json!({ "ok": true, "path": file_path, "repo": payload.repo })))
+}
+
 #[tokio::main]
 async fn main() {
     let db = init_db().await;
@@ -774,6 +1038,9 @@ async fn main() {
 
     let app = Router::new()
         .route("/api/auth/register", post(register))
+        .route("/api/auth/github", get(github_auth_redirect))
+        .route("/api/auth/github/callback", get(github_auth_callback))
+        .route("/api/workflows/:id/push-github", post(push_workflow_github))
         .route("/api/auth/login", post(login))
         .route("/api/auth/logout", post(logout))
         .route("/api/auth/me", get(me))
@@ -804,25 +1071,42 @@ async fn main() {
     let sched_db = state.db.clone();
     tokio::spawn(async move {
         let mut last_run: std::collections::HashMap<String, std::time::Instant> = std::collections::HashMap::new();
+        let mut last_cron_min: std::collections::HashMap<String, String> = std::collections::HashMap::new();
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
             let rows = sqlx::query_as::<_, Workflow>(
-                "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, created_at FROM workflows WHERE active = 1 AND interval_secs > 0",
+                "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at FROM workflows WHERE active = 1 AND (interval_secs > 0 OR cron_expr != '')",
             )
             .fetch_all(&sched_db)
             .await;
             if let Ok(wfs) = rows {
                 let now = std::time::Instant::now();
+                let utc_now = chrono::Utc::now();
+                let min_key = utc_now.format("%Y-%m-%d %H:%M").to_string();
                 for wf in wfs {
-                    let due = match last_run.get(&wf.id) {
-                        Some(prev) => prev.elapsed().as_secs() >= wf.interval_secs as u64,
-                        None => {
-                            last_run.insert(wf.id.clone(), now);
-                            false
+                    let interval_due = if wf.interval_secs > 0 {
+                        match last_run.get(&wf.id) {
+                            Some(prev) => prev.elapsed().as_secs() >= wf.interval_secs as u64,
+                            None => {
+                                last_run.insert(wf.id.clone(), now);
+                                false
+                            }
                         }
+                    } else {
+                        false
                     };
-                    if due {
-                        last_run.insert(wf.id.clone(), now);
+                    let cron_due = if !wf.cron_expr.trim().is_empty() && cron_matches_now(&wf.cron_expr, utc_now) {
+                        last_cron_min.get(&wf.id).map(|m| m != &min_key).unwrap_or(true)
+                    } else {
+                        false
+                    };
+                    if interval_due || cron_due {
+                        if interval_due {
+                            last_run.insert(wf.id.clone(), now);
+                        }
+                        if cron_due {
+                            last_cron_min.insert(wf.id.clone(), min_key.clone());
+                        }
                         let db_c = sched_db.clone();
                         tokio::spawn(async move {
                             let _ = run_and_store(&db_c, &wf, json!({ "trigger": "schedule" })).await;
