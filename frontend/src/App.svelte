@@ -67,6 +67,8 @@
 
   let nodeSearch = $state('');
   let wfSearch = $state('');
+  let wfActive = $state(true);
+  let wfInterval = $state(0);
   let workflowName = $state('Workflow Baru');
   let savedId = $state(null);
   let statusText = $state('Siap');
@@ -313,6 +315,8 @@
   function buildPayload(nameOverride) {
     return {
       name: (nameOverride || workflowName).trim() || 'Workflow Baru',
+      active: wfActive ? 1 : 0,
+      interval_secs: Number(wfInterval) || 0,
       nodes_json: JSON.stringify(
         nodes.map((n) => ({
           id: n.id,
@@ -999,6 +1003,24 @@
         </button>
 
         {#if nav === 'editor'}
+          <div class="hidden sm:flex items-center gap-1.5 mr-1">
+            <button
+              onclick={() => (wfActive = !wfActive)}
+              class="px-2.5 py-1.5 text-xs rounded-lg border cursor-pointer font-medium"
+              style={wfActive ? 'background: rgba(34,197,94,0.14); border-color: rgba(34,197,94,0.45); color: #22c55e;' : 'background: var(--surface); border-color: var(--border); color: var(--text-muted);'}
+            >
+              {wfActive ? 'Aktif' : 'Nonaktif'}
+            </button>
+            <input
+              type="number"
+              min="0"
+              bind:value={wfInterval}
+              title="Interval detik (0 = manual/webhook)"
+              class="w-16 px-2 py-1.5 text-xs rounded-lg border font-mono text-center"
+              style="background: var(--surface); border-color: var(--border); color: var(--text);"
+            />
+            <span class="text-[11px]" style="color: var(--text-muted);">dtk</span>
+          </div>
           <span style="color: var(--border-strong);">/</span>
           <input
             bind:value={workflowName}

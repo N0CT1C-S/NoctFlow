@@ -48,6 +48,7 @@ struct Workflow {
     nodes_json: String,
     edges_json: String,
     active: i64,
+    interval_secs: i64,
     created_at: String,
 }
 
@@ -100,6 +101,8 @@ struct CreateWorkflow {
     edges_json: String,
     #[serde(default)]
     active: Option<i64>,
+    #[serde(default)]
+    interval_secs: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -208,12 +211,14 @@ async fn init_db() -> SqlitePool {
             nodes_json TEXT NOT NULL,
             edges_json TEXT NOT NULL,
             active INTEGER NOT NULL DEFAULT 1,
+            interval_secs INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL
         )",
     )
     .execute(&pool)
     .await
     .expect("gagal buat tabel workflows");
+    let _ = sqlx::query("ALTER TABLE workflows ADD COLUMN interval_secs INTEGER NOT NULL DEFAULT 0").execute(&pool).await;
 
     sqlx::query(
         "CREATE TABLE IF NOT EXISTS executions (
@@ -478,7 +483,7 @@ async fn list_workflows(
 ) -> Result<Json<Vec<Workflow>>, (StatusCode, Json<Value>)> {
     let user = require_user(&state, &headers).await?;
     let rows = sqlx::query_as::<_, Workflow>(
-        "SELECT id, user_id, name, nodes_json, edges_json, active, created_at
+        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, created_at
          FROM workflows WHERE user_id = ? ORDER BY created_at DESC",
     )
     .bind(&user.id)
@@ -501,12 +506,13 @@ async fn create_workflow(
         nodes_json: payload.nodes_json,
         edges_json: payload.edges_json,
         active: payload.active.unwrap_or(1),
+        interval_secs: payload.interval_secs.unwrap_or(0).max(0),
         created_at: Utc::now().to_rfc3339(),
     };
 
     sqlx::query(
-        "INSERT INTO workflows (id, user_id, name, nodes_json, edges_json, active, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO workflows (id, user_id, name, nodes_json, edges_json, active, interval_secs, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&wf.id)
     .bind(&wf.user_id)
@@ -514,6 +520,7 @@ async fn create_workflow(
     .bind(&wf.nodes_json)
     .bind(&wf.edges_json)
     .bind(wf.active)
+    .bind(wf.interval_secs)
     .bind(&wf.created_at)
     .execute(&state.db)
     .await
@@ -530,13 +537,14 @@ async fn update_workflow(
 ) -> Result<Json<Workflow>, (StatusCode, Json<Value>)> {
     let user = require_user(&state, &headers).await?;
     let res = sqlx::query(
-        "UPDATE workflows SET name = ?, nodes_json = ?, edges_json = ?, active = ?
+        "UPDATE workflows SET name = ?, nodes_json = ?, edges_json = ?, active = ?, interval_secs = ?
          WHERE id = ? AND user_id = ?",
     )
     .bind(payload.name.trim())
     .bind(&payload.nodes_json)
     .bind(&payload.edges_json)
     .bind(payload.active.unwrap_or(1))
+    .bind(payload.interval_secs.unwrap_or(0).max(0))
     .bind(&id)
     .bind(&user.id)
     .execute(&state.db)
@@ -548,7 +556,7 @@ async fn update_workflow(
     }
 
     let wf = sqlx::query_as::<_, Workflow>(
-        "SELECT id, user_id, name, nodes_json, edges_json, active, created_at FROM workflows WHERE id = ?",
+        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, created_at FROM workflows WHERE id = ?",
     )
     .bind(&id)
     .fetch_one(&state.db)
@@ -614,7 +622,7 @@ async fn execute_workflow(
 ) -> Result<Json<Execution>, (StatusCode, Json<Value>)> {
     let user = require_user(&state, &headers).await?;
     let wf = sqlx::query_as::<_, Workflow>(
-        "SELECT id, user_id, name, nodes_json, edges_json, active, created_at
+        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, created_at
          FROM workflows WHERE id = ? AND user_id = ?",
     )
     .bind(&id)
@@ -637,7 +645,7 @@ async fn webhook_trigger(
     body: Option<Json<Value>>,
 ) -> Result<Json<Execution>, StatusCode> {
     let wf = sqlx::query_as::<_, Workflow>(
-        "SELECT id, user_id, name, nodes_json, edges_json, active, created_at
+        "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, created_at
          FROM workflows WHERE id = ?",
     )
     .bind(&id)
@@ -791,7 +799,36 @@ async fn main() {
                 .allow_methods(Any)
                 .allow_headers([axum::http::header::AUTHORIZATION, axum::http::header::CONTENT_TYPE]),
         )
-        .with_state(state);
+        .with_state(state.clone());
+
+    let sched_db = state.db.clone();
+    tokio::spawn(async move {
+        let mut last_run: std::collections::HashMap<String, std::time::Instant> = std::collections::HashMap::new();
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            let rows = sqlx::query_as::<_, Workflow>(
+                "SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, created_at FROM workflows WHERE active = 1 AND interval_secs > 0",
+            )
+            .fetch_all(&sched_db)
+            .await;
+            if let Ok(wfs) = rows {
+                let now = std::time::Instant::now();
+                for wf in wfs {
+                    let due = match last_run.get(&wf.id) {
+                        Some(prev) => prev.elapsed().as_secs() >= wf.interval_secs as u64,
+                        None => true,
+                    };
+                    if due {
+                        last_run.insert(wf.id.clone(), now);
+                        let db_c = sched_db.clone();
+                        tokio::spawn(async move {
+                            let _ = run_and_store(&db_c, &wf, json!({ "trigger": "schedule" })).await;
+                        });
+                    }
+                }
+            }
+        }
+    });
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 3000));
     println!("NoctFlow jalan di http://{}", addr);
