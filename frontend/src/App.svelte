@@ -1,21 +1,19 @@
 <script>
 
-  let activeFlowStep = 0;
-  let flowLocked = false;
+  let activeFlowStep = $state(0);
+  let flowLocked = $state(false);
   const flowSteps = [
     { id: 0, title: "Trigger", desc: "Terima event webhook" },
     { id: 1, title: "Eksekusi", desc: "HTTP atau shell 30s" },
     { id: 2, title: "Percabangan", desc: "Keputusan true / false" },
   ];
-  let flowTimer;
-  $: {
-    clearInterval(flowTimer);
-    if (!flowLocked) {
-      flowTimer = setInterval(() => {
-        activeFlowStep = (activeFlowStep + 1) % 3;
-      }, 2600);
-    }
-  }
+  $effect(() => {
+    if (flowLocked) return;
+    const flowTimer = setInterval(() => {
+      activeFlowStep = (activeFlowStep + 1) % 3;
+    }, 2600);
+    return () => clearInterval(flowTimer);
+  });
 
   import { onMount } from "svelte";
   import { SvelteFlow, Background, Controls, MiniMap } from "@xyflow/svelte";
@@ -1698,7 +1696,7 @@
 
                     <div
             class="noct-auth-soft rounded-xl border p-4 sm:p-5 flex flex-col gap-3.5"
-            on:mouseleave={() => (flowLocked = false)}
+            onmouseleave={() => (flowLocked = false)}
           >
             <div
               class="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider"
@@ -1712,8 +1710,8 @@
               {#each flowSteps as step, idx}
                 <button
                   type="button"
-                  on:click={() => { activeFlowStep = step.id; flowLocked = true; }}
-                  on:mouseenter={() => { activeFlowStep = step.id; flowLocked = true; }}
+                  onclick={() => { activeFlowStep = step.id; flowLocked = true; }}
+                  onmouseenter={() => { activeFlowStep = step.id; flowLocked = true; }}
                   class="flex-1 min-w-0 rounded-xl border p-3 flex flex-col gap-1 text-left cursor-pointer transition-all duration-200"
                   style="background: {activeFlowStep === step.id ? 'var(--surface-hover)' : 'var(--surface)'}; border-color: {activeFlowStep === step.id ? 'var(--accent, #D95F2B)' : 'var(--border)'}; transform: {activeFlowStep === step.id ? 'translateY(-1px)' : 'translateY(0)'};"
                 >
@@ -2466,9 +2464,10 @@
           >
             {#if showGrid}
               <Background
-                gap={22}
+                variant="lines"
+                gap={32}
                 size={1}
-                patternColor={isDark ? "#23232a" : "#d4d4d8"}
+                patternColor={isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(15, 23, 42, 0.08)"}
               />
             {/if}
             <Controls />
