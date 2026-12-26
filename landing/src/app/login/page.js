@@ -146,7 +146,14 @@ export default function LoginPage() {
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
+      <main
+        className="flex-1 flex items-center justify-center p-4 sm:p-8"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)",
+          backgroundSize: "36px 36px",
+        }}
+      >
         <div
           className="noct-enter w-full max-w-[980px] rounded-2xl border overflow-hidden grid grid-cols-1 lg:grid-cols-12"
           style={{
