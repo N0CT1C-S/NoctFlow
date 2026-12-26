@@ -56,13 +56,15 @@ export function ScenarioShowcase() {
   const copy = t.scenario;
   const [activeId, setActiveId] = useState("uptime");
 
+  const [activeNode, setActiveNode] = useState(0);
+
   useEffect(() => {
-    const ids = ["uptime", "telegram", "ai"];
+    setActiveNode(0);
     const timer = setInterval(() => {
-      setActiveId((prev) => ids[(ids.indexOf(prev) + 1) % ids.length]);
-    }, 3500);
+      setActiveNode((prev) => (prev + 1) % 3);
+    }, 1400);
     return () => clearInterval(timer);
-  }, []);
+  }, [activeId]);
 
   const items = copy.items.map((item, idx) => ({
     ...item,
@@ -155,18 +157,19 @@ export function ScenarioShowcase() {
               return (
                 <div key={node.label} className="relative flex flex-col">
                   <div
-                    className="h-full rounded-xl border p-3.5 flex items-center gap-2.5"
+                    className="h-full rounded-xl border p-3.5 flex items-center gap-2.5 transition-all duration-300"
                     style={{
                       background: "var(--surface-alt)",
-                      borderColor: idx === 1 ? "var(--accent)" : "var(--border)",
+                      borderColor: idx === activeNode ? "var(--accent)" : "var(--border)",
+                      boxShadow: idx === activeNode ? "0 0 0 1px var(--accent)" : "none",
                     }}
                   >
                     <span
-                      className="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0"
+                      className="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors duration-300"
                       style={{
                         background: "var(--surface)",
                         borderColor: "var(--border)",
-                        color: idx === 1 ? "var(--accent)" : "var(--text)",
+                        color: idx === activeNode ? "var(--accent)" : "var(--text)",
                       }}
                     >
                       <Icon size={15} />
