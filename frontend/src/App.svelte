@@ -1,4 +1,6 @@
 <script>
+  import OnboardingTour from './lib/OnboardingTour.svelte';
+  let showTour = $state(typeof window !== 'undefined' && !localStorage.getItem('noct-tour-done'));
 
   let activeFlowStep = $state(0);
   let flowLocked = $state(false);
@@ -2127,6 +2129,7 @@
             <button
               type="button"
               onclick={() => (wfActive = !wfActive)}
+              data-tour="toggle"
               aria-label="Toggle status workflow"
               title={wfActive ? "Nonaktifkan schedule" : "Aktifkan schedule"}
               class="relative w-8 h-4.5 rounded-full transition-colors cursor-pointer shrink-0"
@@ -2277,6 +2280,7 @@
               onclick={() => (saveMenuOpen = !saveMenuOpen)}
               class="px-2 py-1.5 rounded-r-lg border border-l-0 cursor-pointer"
               style="background: var(--surface); border-color: var(--border); color: var(--text-muted);"
+              data-tour="run"
               aria-label="Opsi simpan"
             >
               <ChevronDown size={13} />
@@ -2369,6 +2373,7 @@
               />
               <input
                 bind:value={nodeSearch}
+                data-tour="nodes"
                 placeholder="Cari node..."
                 class="w-full rounded-lg pl-7 pr-2.5 py-1.5 text-xs border outline-none"
                 style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
@@ -2452,7 +2457,7 @@
             : ''}"
           style="background: var(--canvas);"
         >
-          <SvelteFlow
+          <div data-tour="canvas" class="w-full h-full"><SvelteFlow
             bind:nodes
             bind:edges
             {nodeTypes}
@@ -2479,7 +2484,7 @@
                 nodeStrokeWidth={2}
               />
             {/if}
-          </SvelteFlow>
+          </SvelteFlow></div>
         </main>
 
         <aside
@@ -2493,6 +2498,7 @@
             >
               Konfigurasi
             </div>
+            <div data-tour="config"></div>
             {#if selectedNode}
               {#key selectedNode.id}
                 <div class="noct-inspector-in flex flex-col gap-2.5 text-xs">
@@ -3700,3 +3706,5 @@
     </div>
   </div>
 {/if}
+
+<OnboardingTour bind:active={showTour} />
