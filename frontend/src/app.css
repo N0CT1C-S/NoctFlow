@@ -544,3 +544,9 @@ h1, h2, h3 {
   stroke: rgba(217, 95, 43, 0.75);
   stroke-width: 1.5;
 }
+
+
+.svelte-flow__pane,
+.noct-ws-polish .svelte-flow__pane {
+  background: transparent !important;
+}
