@@ -81,12 +81,34 @@
 
   $effect(() => {
     if (!active) return;
-    idx;
-    const t = setTimeout(measure, 40);
-    window.addEventListener("resize", measure);
+    const _i = idx;
+    let tries = 0;
+    let timer;
+    const run = () => {
+      const el = document.querySelector(steps[_i].selector);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          rect = {
+            top: Math.max(0, r.top - 6),
+            left: Math.max(0, r.left - 6),
+            width: r.width + 12,
+            height: r.height + 12
+          };
+          return;
+        }
+      }
+      rect = null;
+      if (tries < 15) {
+        tries += 1;
+        timer = setTimeout(run, 100);
+      }
+    };
+    timer = setTimeout(run, 50);
+    window.addEventListener("resize", run);
     return () => {
-      clearTimeout(t);
-      window.removeEventListener("resize", measure);
+      clearTimeout(timer);
+      window.removeEventListener("resize", run);
     };
   });
 
