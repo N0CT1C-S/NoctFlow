@@ -45,6 +45,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [activeStep, setActiveStep] = useState(0);
   const [stepLocked, setStepLocked] = useState(false);
+  const [gridPos, setGridPos] = useState({ x: 50, y: 50, active: false });
 
   const flowSteps = [
     { id: 0, icon: Zap, title: l.step1Title, desc: l.step1Desc },
@@ -147,15 +148,39 @@ export default function LoginPage() {
       </header>
 
       <main
-        className="flex-1 flex items-center justify-center p-4 sm:p-8"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)",
-          backgroundSize: "36px 36px",
+        className="relative flex-1 flex items-center justify-center p-4 sm:p-8 overflow-hidden"
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          setGridPos({
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top,
+            active: true,
+          });
         }}
+        onMouseLeave={() => setGridPos((prev) => ({ ...prev, active: false }))}
       >
         <div
-          className="noct-enter w-full max-w-[980px] rounded-2xl border overflow-hidden grid grid-cols-1 lg:grid-cols-12"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)",
+            backgroundSize: "36px 36px",
+            opacity: 0.45,
+          }}
+        />
+        <div
+          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, var(--accent) 1px, transparent 1px), linear-gradient(to bottom, var(--accent) 1px, transparent 1px)",
+            backgroundSize: "36px 36px",
+            opacity: gridPos.active ? 0.22 : 0,
+            WebkitMaskImage: `radial-gradient(240px circle at ${gridPos.x}px ${gridPos.y}px, black, transparent)`,
+            maskImage: `radial-gradient(240px circle at ${gridPos.x}px ${gridPos.y}px, black, transparent)`,
+          }}
+        />
+        <div
+          className="relative z-10 noct-enter w-full max-w-[980px] rounded-2xl border overflow-hidden grid grid-cols-1 lg:grid-cols-12"
           style={{
             background: "var(--surface)",
             borderColor: "var(--border-strong)",
