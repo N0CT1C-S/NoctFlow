@@ -118,17 +118,19 @@
     <Handle type="source" position={Position.Bottom} />
   {:else}
     <Handle type="source" position={Position.Bottom} />
-    <span
-      class="absolute -right-7 text-[8px] font-mono uppercase tracking-wider select-none"
-      style="top: calc(50% - 6px); color: #dc2626;"
-    >
-      err
-    </span>
-    <Handle
-      id="error"
-      type="source"
-      position={Position.Right}
-      style="border-color: #dc2626 !important;"
-    />
+    {#if data?.continue_on_fail}
+      <span
+        class="absolute -right-7 text-[8px] font-mono uppercase tracking-wider select-none"
+        style="top: calc(50% - 6px); color: #dc2626;"
+      >
+        err
+      </span>
+      <Handle
+        id="error"
+        type="source"
+        position={Position.Right}
+        style="border-color: #dc2626 !important;"
+      />
+    {/if}
   {/if}
 </div>
