@@ -3001,7 +3001,7 @@
                         </span>
                       </div>
                       <pre
-                        class="whitespace-pre-wrap break-all font-mono max-h-32 overflow-y-auto"
+                        class="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed max-h-32 overflow-y-auto"
                         style="color: var(--text-muted);">{testResult.output}</pre>
                     </div>
                   {/if}
@@ -3009,8 +3009,8 @@
 
                 <button
                   onclick={deleteSelected}
-                  class="noct-btn flex items-center justify-center gap-1.5 py-2 rounded-lg border cursor-pointer hover:text-rose-500"
-                  style="background: var(--surface-alt); border-color: var(--border);"
+                  class="noct-btn flex items-center justify-center gap-1.5 py-2 rounded-lg border cursor-pointer text-xs font-medium text-rose-400 transition-colors hover:bg-rose-500/10 hover:border-rose-500/40"
+                  style="background: transparent; border-color: rgba(244, 63, 94, 0.25);"
                 >
                   <Trash2 size={13} /> Hapus Node
                 </button>
@@ -3023,7 +3023,7 @@
             {/if}
           </div>
 
-          <div class="border-t pt-3" style="border-color: var(--border);">
+          <div class="border-t pt-3.5 px-1" style="border-color: var(--border);">
             <div class="flex items-center justify-between mb-2">
               <span
                 class="text-[10px] font-semibold uppercase tracking-widest"
@@ -3049,8 +3049,8 @@
               <div class="flex flex-col gap-2">
                 {#each logs as log}
                   <div
-                    class="p-2.5 rounded-xl border text-xs"
-                    style="background: var(--surface-alt); border-color: var(--border);"
+                    class="p-3 rounded-lg border text-xs leading-relaxed"
+                    style="background: var(--surface); border-color: var(--border);"
                   >
                     <div class="flex items-center justify-between mb-1">
                       <span class="font-medium text-[11px]">
