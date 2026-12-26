@@ -98,9 +98,6 @@ button:active:not(:disabled) {
   transition: stroke 200ms ease;
 }
 
-.svelte-flow__node {
-  transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
-}
 
 .svelte-flow__handle {
   width: 8px !important;
@@ -536,8 +533,10 @@ h1, h2, h3 {
 }
 
 .noct-ws-polish .svelte-flow__node {
-  border-radius: 10px;
-  border-width: 1px;
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  box-shadow: none !important;
 }
 
 .noct-ws-polish .svelte-flow__edge-path {
@@ -549,4 +548,45 @@ h1, h2, h3 {
 .svelte-flow__pane,
 .noct-ws-polish .svelte-flow__pane {
   background: transparent !important;
+}
+
+.noct-ws-polish input[type="number"]::-webkit-inner-spin-button,
+.noct-ws-polish input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.noct-ws-polish input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.noct-ws-polish input[type="checkbox"] {
+  accent-color: #D95F2B;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+
+.noct-ws-polish textarea {
+  resize: vertical;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  line-height: 1.5;
+}
+
+.noct-ws-polish input[type="number"],
+.noct-ws-polish input[type="text"],
+.noct-ws-polish textarea {
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.noct-ws-polish input[type="number"]:focus,
+.noct-ws-polish input[type="text"]:focus,
+.noct-ws-polish textarea:focus {
+  outline: none !important;
+  border-color: #D95F2B !important;
+  box-shadow: 0 0 0 1px rgba(217, 95, 43, 0.25);
 }
