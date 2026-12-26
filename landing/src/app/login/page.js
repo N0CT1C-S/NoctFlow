@@ -165,7 +165,7 @@ export default function LoginPage() {
             backgroundImage:
               "linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)",
             backgroundSize: "36px 36px",
-            opacity: 0.45,
+            opacity: 0.9,
           }}
         />
         <div
@@ -174,9 +174,9 @@ export default function LoginPage() {
             backgroundImage:
               "linear-gradient(to right, var(--accent) 1px, transparent 1px), linear-gradient(to bottom, var(--accent) 1px, transparent 1px)",
             backgroundSize: "36px 36px",
-            opacity: gridPos.active ? 0.22 : 0,
-            WebkitMaskImage: `radial-gradient(240px circle at ${gridPos.x}px ${gridPos.y}px, black, transparent)`,
-            maskImage: `radial-gradient(240px circle at ${gridPos.x}px ${gridPos.y}px, black, transparent)`,
+            opacity: gridPos.active ? 0.75 : 0,
+            WebkitMaskImage: `radial-gradient(300px circle at ${gridPos.x}px ${gridPos.y}px, black, transparent)`,
+            maskImage: `radial-gradient(300px circle at ${gridPos.x}px ${gridPos.y}px, black, transparent)`,
           }}
         />
         <div
