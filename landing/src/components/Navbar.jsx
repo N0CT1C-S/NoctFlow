@@ -5,20 +5,24 @@ import Link from "next/link";
 import { ArrowRight, Menu, Moon, Sun, X } from "lucide-react";
 import { NoctLogo } from "./NoctLogo";
 import { useTheme } from "./ThemeProvider";
+import { useLang } from "./LanguageProvider";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 
-const NAV_ITEMS = [
-  { id: "fitur", label: "Fitur", href: "/#fitur" },
-  { id: "benchmark", label: "Benchmark", href: "/#benchmark" },
-  { id: "keamanan", label: "Keamanan", href: "/#keamanan" },
-  { id: "faq", label: "FAQ", href: "/#faq" },
-];
+const NAV_IDS = ["fitur", "benchmark", "keamanan", "faq"];
 
 export function Navbar() {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useLang();
   const isDark = theme === "dark";
   const [scrolled, setScrolled] = useState(false);
   const [activeId, setActiveId] = useState("fitur");
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navItems = NAV_IDS.map((id) => ({
+    id,
+    label: t.nav[id],
+    href: `/#${id}`,
+  }));
 
   useEffect(() => {
     function handleScroll() {
@@ -27,10 +31,10 @@ export function Navbar() {
 
       const offset = y + 140;
       let current = "fitur";
-      for (const item of NAV_ITEMS) {
-        const el = document.getElementById(item.id);
+      for (const id of NAV_IDS) {
+        const el = document.getElementById(id);
         if (el && el.offsetTop <= offset) {
-          current = item.id;
+          current = id;
         }
       }
       setActiveId(current);
@@ -59,10 +63,10 @@ export function Navbar() {
         </Link>
 
         <nav
-          aria-label="Navigasi utama"
+          aria-label="Primary navigation"
           className="hidden md:flex items-center justify-center gap-6 justify-self-center"
         >
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const isActive = activeId === item.id;
             return (
               <a
@@ -82,10 +86,12 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center gap-2 justify-self-end">
+          <LanguageSwitcher />
+
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label="Ganti tema"
+            aria-label={t.nav.gantiTema}
             className="noct-btn w-9 h-9 rounded-lg border flex items-center justify-center cursor-pointer shrink-0"
             style={{
               background: "var(--surface-alt)",
@@ -98,20 +104,20 @@ export function Navbar() {
 
           <Link
             href="/login"
-            className="noct-btn hidden sm:inline-flex items-center gap-1.5 px-4 h-9 rounded-lg text-xs font-semibold shrink-0"
+            className="noct-btn hidden sm:inline-flex items-center gap-1.5 px-4 h-9 rounded-lg text-xs font-semibold shrink-0 whitespace-nowrap"
             style={{
               background: "var(--accent)",
               color: "var(--accent-text)",
             }}
           >
-            <span>Masuk</span>
+            <span>{t.nav.masuk}</span>
             <ArrowRight size={13} />
           </Link>
 
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
-            aria-label={mobileOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
+            aria-label={mobileOpen ? t.nav.tutupMenu : t.nav.bukaMenu}
             aria-expanded={mobileOpen}
             className="noct-btn md:hidden w-9 h-9 rounded-lg border flex items-center justify-center cursor-pointer shrink-0"
             style={{
@@ -133,7 +139,7 @@ export function Navbar() {
             borderColor: "var(--border)",
           }}
         >
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const isActive = activeId === item.id;
             return (
               <a
@@ -168,7 +174,7 @@ export function Navbar() {
               color: "var(--accent-text)",
             }}
           >
-            <span>Masuk</span>
+            <span>{t.nav.masuk}</span>
             <ArrowRight size={13} />
           </Link>
         </div>

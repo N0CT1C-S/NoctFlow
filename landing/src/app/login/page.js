@@ -22,12 +22,16 @@ import {
 } from "lucide-react";
 import { NoctLogo } from "@/components/NoctLogo";
 import { useTheme } from "@/components/ThemeProvider";
+import { useLang } from "@/components/LanguageProvider";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:5173";
 
 export default function LoginPage() {
   const { theme, toggleTheme } = useTheme();
+  const { lang, t } = useLang();
+  const l = t.login;
   const isDark = theme === "dark";
 
   const [tab, setTab] = useState("login");
@@ -54,8 +58,8 @@ export default function LoginPage() {
           body: JSON.stringify({ email }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Gagal memproses permintaan");
-        setInfo(data.reset_token ? `Token reset: ${data.reset_token}` : data.message);
+        if (!res.ok) throw new Error(data.error || l.errReq);
+        setInfo(data.reset_token ? `${l.infoToken}: ${data.reset_token}` : data.message);
         if (data.reset_token) {
           setResetToken(data.reset_token);
           setTab("reset");
@@ -70,8 +74,8 @@ export default function LoginPage() {
           body: JSON.stringify({ token: resetToken, new_password: newPassword }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Gagal reset password");
-        setInfo("Password berhasil diubah. Silakan masuk.");
+        if (!res.ok) throw new Error(data.error || l.errReset);
+        setInfo(l.infoResetOk);
         setTab("login");
         setPassword("");
         return;
@@ -87,12 +91,12 @@ export default function LoginPage() {
         body: JSON.stringify(body),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Autentikasi gagal");
+      if (!res.ok) throw new Error(data.error || l.errAuth);
 
       const sep = APP_URL.includes("?") ? "&" : "?";
-      window.location.href = `${APP_URL}${sep}gh_token=${encodeURIComponent(data.token)}`;
+      window.location.href = `${APP_URL}${sep}gh_token=${encodeURIComponent(data.token)}&lang=${encodeURIComponent(lang)}`;
     } catch (err) {
-      setError(err.message || "Terjadi kesalahan");
+      setError(err.message || l.errGeneric);
     } finally {
       setLoading(false);
     }
@@ -120,23 +124,26 @@ export default function LoginPage() {
             style={{ color: "var(--text-muted)" }}
           >
             <ArrowLeft size={13} />
-            <span>Beranda</span>
+            <span>{l.beranda}</span>
           </Link>
         </div>
 
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label="Ganti tema"
-          className="noct-btn w-9 h-9 rounded-lg border flex items-center justify-center cursor-pointer"
-          style={{
-            background: "var(--surface)",
-            borderColor: "var(--border)",
-            color: "var(--text)",
-          }}
-        >
-          {isDark ? <Sun size={15} /> : <Moon size={15} />}
-        </button>
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher />
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={t.nav.gantiTema}
+            className="noct-btn w-9 h-9 rounded-lg border flex items-center justify-center cursor-pointer"
+            style={{
+              background: "var(--surface)",
+              borderColor: "var(--border)",
+              color: "var(--text)",
+            }}
+          >
+            {isDark ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+        </div>
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
@@ -161,16 +168,16 @@ export default function LoginPage() {
                 }}
               >
                 <Workflow size={12} />
-                Otomasi Tanpa Ribet
+                {l.badge}
               </div>
               <h1 className="text-2xl sm:text-[32px] font-semibold leading-[1.16]">
-                Rangkai alur sekali, biarkan sistem yang bekerja.
+                {l.heroTitle}
               </h1>
               <p
                 className="text-xs sm:text-sm leading-relaxed max-w-lg"
                 style={{ color: "var(--text-muted)" }}
               >
-                Dari webhook masuk, panggilan API, AI Agent BYOK, hingga logika cabang — semua berjalan rapi di mesin sendiri tanpa bergantung cloud.
+                {l.heroDesc}
               </p>
             </div>
 
@@ -185,8 +192,8 @@ export default function LoginPage() {
                 className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider"
                 style={{ color: "var(--text-dim)" }}
               >
-                <span>Contoh Alur</span>
-                <span>3 Langkah</span>
+                <span>{l.contohAlur}</span>
+                <span>{l.tigaLangkah}</span>
               </div>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -199,13 +206,13 @@ export default function LoginPage() {
                 >
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium">
                     <Zap size={13} style={{ color: "#f59e0b" }} />
-                    Trigger
+                    {l.step1Title}
                   </span>
                   <span
                     className="text-[10px] font-mono truncate"
                     style={{ color: "var(--text-dim)" }}
                   >
-                    Terima event webhook
+                    {l.step1Desc}
                   </span>
                 </div>
 
@@ -223,13 +230,13 @@ export default function LoginPage() {
                 >
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium">
                     <Terminal size={13} style={{ color: "#22c55e" }} />
-                    Eksekusi
+                    {l.step2Title}
                   </span>
                   <span
                     className="text-[10px] font-mono truncate"
                     style={{ color: "var(--text-dim)" }}
                   >
-                    HTTP, AI, atau shell
+                    {l.step2Desc}
                   </span>
                 </div>
 
@@ -247,13 +254,13 @@ export default function LoginPage() {
                 >
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium">
                     <GitBranch size={13} style={{ color: "var(--accent)" }} />
-                    Percabangan
+                    {l.step3Title}
                   </span>
                   <span
                     className="text-[10px] font-mono truncate"
                     style={{ color: "var(--text-dim)" }}
                   >
-                    True / false / error
+                    {l.step3Desc}
                   </span>
                 </div>
               </div>
@@ -268,9 +275,9 @@ export default function LoginPage() {
                 }}
               >
                 <Server size={14} style={{ color: "var(--text-muted)" }} />
-                <div className="font-medium mt-0.5">Cepat &amp; Lokal</div>
+                <div className="font-medium mt-0.5">{l.feat1Title}</div>
                 <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>
-                  Ditenagai Rust Axum
+                  {l.feat1Desc}
                 </div>
               </div>
               <div
@@ -281,9 +288,9 @@ export default function LoginPage() {
                 }}
               >
                 <Database size={14} style={{ color: "var(--text-muted)" }} />
-                <div className="font-medium mt-0.5">Data Utuh</div>
+                <div className="font-medium mt-0.5">{l.feat2Title}</div>
                 <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>
-                  Tersimpan di SQLite
+                  {l.feat2Desc}
                 </div>
               </div>
               <div
@@ -294,9 +301,9 @@ export default function LoginPage() {
                 }}
               >
                 <ShieldCheck size={14} style={{ color: "var(--text-muted)" }} />
-                <div className="font-medium mt-0.5">Akun Terpisah</div>
+                <div className="font-medium mt-0.5">{l.feat3Title}</div>
                 <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>
-                  AES-256-GCM per user
+                  {l.feat3Desc}
                 </div>
               </div>
             </div>
@@ -309,24 +316,24 @@ export default function LoginPage() {
             <div>
               <h2 className="text-lg font-semibold">
                 {tab === "login"
-                  ? "Selamat datang kembali"
+                  ? l.titleLogin
                   : tab === "register"
-                    ? "Mulai ruang kerjamu"
+                    ? l.titleRegister
                     : tab === "forgot"
-                      ? "Lupa password"
-                      : "Atur ulang password"}
+                      ? l.titleForgot
+                      : l.titleReset}
               </h2>
               <p
                 className="text-xs mt-1 leading-relaxed"
                 style={{ color: "var(--text-muted)" }}
               >
                 {tab === "login"
-                  ? "Lanjutkan workflow dan pantau riwayat eksekusi terakhir."
+                  ? l.descLogin
                   : tab === "register"
-                    ? "Buat akun lokal dalam hitungan detik untuk mulai merangkai node."
+                    ? l.descRegister
                     : tab === "forgot"
-                      ? "Masukkan email terdaftar untuk mendapatkan token reset."
-                      : "Isi token reset dan tentukan password baru kamu."}
+                      ? l.descForgot
+                      : l.descReset}
               </p>
             </div>
 
@@ -350,7 +357,7 @@ export default function LoginPage() {
                   color: tab === "login" ? "var(--text)" : "var(--text-muted)",
                 }}
               >
-                Masuk
+                {l.tabLogin}
               </button>
               <button
                 type="button"
@@ -365,7 +372,7 @@ export default function LoginPage() {
                   color: tab === "register" ? "var(--text)" : "var(--text-muted)",
                 }}
               >
-                Daftar
+                {l.tabRegister}
               </button>
             </div>
 
@@ -373,7 +380,7 @@ export default function LoginPage() {
               {tab === "register" && (
                 <div className="flex flex-col gap-1.5 noct-pop">
                   <span className="text-[11px] font-medium" style={{ color: "var(--text-muted)" }}>
-                    Nama lengkap
+                    {l.labelName}
                   </span>
                   <div className="relative">
                     <User
@@ -384,7 +391,7 @@ export default function LoginPage() {
                     <input
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="Nama kamu"
+                      placeholder={l.phName}
                       required
                       className="w-full rounded-xl pl-9 pr-3 py-2.5 border outline-none"
                       style={{
@@ -400,7 +407,7 @@ export default function LoginPage() {
               {(tab === "login" || tab === "register" || tab === "forgot") && (
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[11px] font-medium" style={{ color: "var(--text-muted)" }}>
-                    Email
+                    {l.labelEmail}
                   </span>
                   <div className="relative">
                     <Mail
@@ -412,7 +419,7 @@ export default function LoginPage() {
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="nama@email.com"
+                      placeholder={l.phEmail}
                       required
                       className="w-full rounded-xl pl-9 pr-3 py-2.5 border outline-none"
                       style={{
@@ -428,7 +435,7 @@ export default function LoginPage() {
               {(tab === "login" || tab === "register") && (
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[11px] font-medium" style={{ color: "var(--text-muted)" }}>
-                    Password
+                    {l.labelPass}
                   </span>
                   <div className="relative">
                     <Lock
@@ -440,7 +447,7 @@ export default function LoginPage() {
                       type={showPass ? "text" : "password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Minimal 6 karakter"
+                      placeholder={l.phPass}
                       required
                       className="w-full rounded-xl pl-9 pr-9 py-2.5 border outline-none"
                       style={{
@@ -467,7 +474,7 @@ export default function LoginPage() {
                   <input
                     value={resetToken}
                     onChange={(e) => setResetToken(e.target.value)}
-                    placeholder="Token reset password"
+                    placeholder={l.phToken}
                     required
                     className="w-full rounded-xl px-3 py-2.5 border font-mono outline-none"
                     style={{
@@ -480,7 +487,7 @@ export default function LoginPage() {
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Password baru (min. 6 karakter)"
+                    placeholder={l.phNewPass}
                     required
                     className="w-full rounded-xl px-3 py-2.5 border outline-none"
                     style={{
@@ -527,14 +534,14 @@ export default function LoginPage() {
                 }}
               >
                 {loading
-                  ? "Memproses..."
+                  ? l.loading
                   : tab === "login"
-                    ? "Masuk ke NoctFlow"
+                    ? l.btnLogin
                     : tab === "register"
-                      ? "Buat Akun"
+                      ? l.btnRegister
                       : tab === "forgot"
-                        ? "Kirim Token Reset"
-                        : "Simpan Password Baru"}
+                        ? l.btnForgot
+                        : l.btnReset}
               </button>
 
               {(tab === "login" || tab === "register") && (
@@ -550,7 +557,7 @@ export default function LoginPage() {
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2z" />
                   </svg>
-                  Masuk dengan GitHub
+                  {l.github}
                 </a>
               )}
             </form>
@@ -572,7 +579,7 @@ export default function LoginPage() {
                     }}
                     className="hover:underline cursor-pointer"
                   >
-                    Lupa password?
+                    {l.forgot}
                   </button>
                   <button
                     type="button"
@@ -582,7 +589,7 @@ export default function LoginPage() {
                     }}
                     className="hover:underline cursor-pointer"
                   >
-                    Punya token reset?
+                    {l.haveToken}
                   </button>
                 </>
               ) : (
@@ -594,7 +601,7 @@ export default function LoginPage() {
                   }}
                   className="hover:underline cursor-pointer"
                 >
-                  Kembali ke masuk
+                  {l.backLogin}
                 </button>
               )}
             </div>
