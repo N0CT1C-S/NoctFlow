@@ -14,7 +14,9 @@
   --accent: #D95F2B;
   --accent-soft: rgba(217, 95, 43, 0.16);
   --accent-text: #F4F6F8;
-  --grid-line: rgba(244, 246, 248, 0.04);
+  --grid-line: rgba(244, 246, 248, 0.025);
+  --ok: #6C9E7B;
+  --err: #C05A54;
   --chart-node: #64748B;
   --chart-node-soft: rgba(100, 116, 139, 0.16);
   --chart-grid: rgba(244, 246, 248, 0.07);
@@ -38,7 +40,9 @@
   --accent: #D95F2B;
   --accent-soft: rgba(217, 95, 43, 0.12);
   --accent-text: #F4F6F8;
-  --grid-line: rgba(11, 13, 16, 0.045);
+  --grid-line: rgba(11, 13, 16, 0.03);
+  --ok: #4F8A5B;
+  --err: #B94A48;
   --chart-node: #64748B;
   --chart-node-soft: rgba(100, 116, 139, 0.14);
   --chart-grid: rgba(11, 13, 16, 0.08);
@@ -88,7 +92,17 @@ pre {
   background-image:
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 40px 40px;
+  background-size: 44px 44px;
+}
+
+.noct-hero-bg {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(760px 340px at 82% -12%, var(--accent-soft), transparent 70%),
+    radial-gradient(560px 280px at -8% 30%, var(--grid-line), transparent 70%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
 }
 
 @keyframes noct-fade-up {

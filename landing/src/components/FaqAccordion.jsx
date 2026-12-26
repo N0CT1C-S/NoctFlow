@@ -12,7 +12,7 @@ const FAQ_TEXT = {
     items: [
       {
         q: "Apakah NoctFlow sepenuhnya self-hosted?",
-        a: "Ya. Backend Rust Axum dan database SQLite berjalan lokal di server atau komputer kamu sendiri tanpa ketergantungan cloud pihak ketiga.",
+        a: "Ya. Core engine dan database SQLite berjalan lokal di server atau komputer kamu sendiri tanpa ketergantungan cloud pihak ketiga.",
       },
       {
         q: "Bagaimana cara kerja BYOK (Bring Your Own Key) untuk AI?",
@@ -24,7 +24,7 @@ const FAQ_TEXT = {
       },
       {
         q: "Bagaimana cara install dan deploy NoctFlow?",
-        a: "Siapkan environment variable ENCRYPTION_KEY, jalankan backend Rust (cargo run --release) beserta frontend editor, dan arahkan reverse proxy jika digunakan di VPS.",
+        a: "Siapkan environment variable ENCRYPTION_KEY, jalankan binary backend beserta frontend editor, dan arahkan reverse proxy jika digunakan di VPS.",
       },
     ],
   },
@@ -35,7 +35,7 @@ const FAQ_TEXT = {
     items: [
       {
         q: "Is NoctFlow completely self-hosted?",
-        a: "Yes. The Rust Axum backend and SQLite database run locally on your own server or machine with zero third-party cloud lock-in.",
+        a: "Yes. The core engine and SQLite database run locally on your own server or machine with zero third-party cloud lock-in.",
       },
       {
         q: "How does BYOK (Bring Your Own Key) work for AI?",
@@ -47,7 +47,7 @@ const FAQ_TEXT = {
       },
       {
         q: "How do I install and deploy NoctFlow?",
-        a: "Set the ENCRYPTION_KEY environment variable, run the Rust backend (cargo run --release) alongside the frontend editor, and place a reverse proxy in front if deploying on a VPS.",
+        a: "Set the ENCRYPTION_KEY environment variable, run the backend binary alongside the frontend editor, and place a reverse proxy in front if deploying on a VPS.",
       },
     ],
   },
@@ -58,7 +58,7 @@ const FAQ_TEXT = {
     items: [
       {
         q: "NoctFlow 是完全自托管的吗？",
-        a: "是的。Rust Axum 后端与 SQLite 数据库直接运行在您自己的服务器或设备上，不依赖第三方云服务。",
+        a: "是的。核心引擎与 SQLite 数据库直接运行在您自己的服务器或设备上，不依赖第三方云服务。",
       },
       {
         q: "AI 的 BYOK（自带密钥）如何工作？",
@@ -70,7 +70,7 @@ const FAQ_TEXT = {
       },
       {
         q: "如何安装和部署 NoctFlow？",
-        a: "配置环境变量 ENCRYPTION_KEY，运行 Rust 后端（cargo run --release）和前端编辑器；若部署在 VPS 上，建议搭配反向代理。",
+        a: "配置环境变量 ENCRYPTION_KEY，运行后端服务和前端编辑器；若部署在 VPS 上，建议搭配反向代理。",
       },
     ],
   },
@@ -81,7 +81,7 @@ const FAQ_TEXT = {
     items: [
       {
         q: "NoctFlow は完全にセルフホストできますか？",
-        a: "はい。Rust Axum バックエンドと SQLite データベースは自分のサーバーや PC 上で動作し、外部クラウドへの依存はありません。",
+        a: "はい。コアエンジンと SQLite データベースは自分のサーバーや PC 上で動作し、外部クラウドへの依存はありません。",
       },
       {
         q: "AI の BYOK（自前キー）はどう使いますか？",
@@ -93,7 +93,7 @@ const FAQ_TEXT = {
       },
       {
         q: "インストールとデプロイ方法は？",
-        a: "環境変数 ENCRYPTION_KEY を設定し、Rust バックエンド（cargo run --release）とフロントエンドを起動してください。VPS で運用する場合はリバースプロキシを併用します。",
+        a: "環境変数 ENCRYPTION_KEY を設定し、バックエンドとフロントエンドを起動してください。VPS で運用する場合はリバースプロキシを併用します。",
       },
     ],
   },

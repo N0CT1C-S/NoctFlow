@@ -23,8 +23,8 @@ const ARCH_TEXT = {
         detail: "Menerima event HTTP dinamis (/api/hooks/:path) atau jadwal cron UTC otomatis tanpa polling eksternal.",
       },
       engine: {
-        label: "Engine Rust",
-        sub: "Axum + Tokio",
+        label: "Core Engine",
+        sub: "Workflow runtime",
         tag: "Core runtime",
         detail: "Mengeksekusi graf node secara non-blocking dengan retry terkontrol, fallback error, dan logging per user.",
       },
@@ -53,8 +53,8 @@ const ARCH_TEXT = {
         detail: "Receives dynamic HTTP events (/api/hooks/:path) or automated UTC cron schedules without external polling.",
       },
       engine: {
-        label: "Rust Engine",
-        sub: "Axum + Tokio",
+        label: "Core Engine",
+        sub: "Workflow runtime",
         tag: "Core runtime",
         detail: "Executes node graphs non-blockingly with controlled retries, error fallbacks, and isolated per-user logs.",
       },
@@ -83,8 +83,8 @@ const ARCH_TEXT = {
         detail: "接收动态 HTTP 事件（/api/hooks/:path）或自动 UTC Cron 定时任务，无需外部轮询。",
       },
       engine: {
-        label: "Rust 引擎",
-        sub: "Axum + Tokio",
+        label: "核心引擎",
+        sub: "Workflow runtime",
         tag: "核心运行时",
         detail: "以非阻塞方式执行节点图，支持可控重试、错误回退和按用户隔离的日志。",
       },
@@ -113,8 +113,8 @@ const ARCH_TEXT = {
         detail: "外部ポーリング不要で動的 HTTP イベント（/api/hooks/:path）や UTC Cron スケジュールを受信します。",
       },
       engine: {
-        label: "Rust エンジン",
-        sub: "Axum + Tokio",
+        label: "コアエンジン",
+        sub: "Workflow runtime",
         tag: "コアランタイム",
         detail: "制御されたリトライ、エラー分岐、ユーザー分離ログ付きでノードグラフを非同期実行します。",
       },

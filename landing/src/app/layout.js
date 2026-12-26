@@ -4,9 +4,9 @@ import { LanguageProvider } from "@/components/LanguageProvider";
 import { SplashLoader } from "@/components/SplashLoader";
 
 export const metadata = {
-  title: "NoctFlow — Automasi Workflow Cepat Berbasis Rust",
+  title: "NoctFlow — Automasi Workflow Visual Self-Hosted",
   description:
-    "Platform automasi workflow visual node-based yang cepat, ringan, self-hosted, dan aman dengan Rust Axum, SQLite, dan BYOK AI.",
+    "Platform automasi workflow visual node-based yang cepat, ringan, self-hosted, dan aman dengan penyimpanan SQLite lokal serta BYOK AI.",
 };
 
 const themeScript = `(function(){try{var t=localStorage.getItem('noct-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.setAttribute('data-theme',t);var l=localStorage.getItem('noct-lang');if(l==='id'||l==='en'||l==='zh'||l==='ja'){document.documentElement.lang=l;}}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();`;

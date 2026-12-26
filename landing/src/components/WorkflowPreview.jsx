@@ -242,10 +242,10 @@ export function WorkflowPreview() {
               className="w-2 h-2 rounded-full transition-colors duration-200"
               style={{
                 background: running
-                  ? "#f59e0b"
+                  ? "var(--accent)"
                   : mode === "error"
-                    ? "#dc2626"
-                    : "#22c55e",
+                    ? "var(--err)"
+                    : "var(--ok)",
               }}
             />
             <span style={{ color: "var(--text)" }}>uptime-ai-alert.json</span>
@@ -303,7 +303,7 @@ export function WorkflowPreview() {
               const isSignalHere = running && runStep === idx;
               const isEdgeActive = running && runStep >= idx;
               const edgeColor =
-                mode === "error" && idx >= 2 ? "#dc2626" : "var(--accent)";
+                mode === "error" && idx >= 2 ? "var(--err)" : "var(--accent)";
 
               return (
                 <div key={node.id} className="relative flex flex-col">
@@ -316,7 +316,7 @@ export function WorkflowPreview() {
                         ? "var(--surface-hover)"
                         : "var(--surface-alt)",
                       borderColor: isErrorNode
-                        ? "#dc2626"
+                        ? "var(--err)"
                         : isSelected || isSignalHere
                           ? "var(--accent)"
                           : "var(--border)",
@@ -326,7 +326,7 @@ export function WorkflowPreview() {
                       <span
                         className="noct-node-active-ring"
                         style={{
-                          borderColor: isErrorNode ? "#dc2626" : "var(--accent)",
+                          borderColor: isErrorNode ? "var(--err)" : "var(--accent)",
                         }}
                       />
                     )}
@@ -334,9 +334,9 @@ export function WorkflowPreview() {
                       <span
                         className="absolute -top-2.5 right-2 px-1.5 py-0.5 rounded border text-[9px] font-mono uppercase inline-flex items-center gap-1"
                         style={{
-                          background: "#991b1b",
-                          borderColor: "#dc2626",
-                          color: "#fef2f2",
+                          background: "var(--err)",
+                          borderColor: "var(--err)",
+                          color: "var(--bg)",
                         }}
                       >
                         <AlertTriangle size={9} />
@@ -350,11 +350,11 @@ export function WorkflowPreview() {
                           background: "var(--surface)",
                           borderColor: isSignalHere
                             ? isErrorNode
-                              ? "#dc2626"
+                              ? "var(--err)"
                               : "var(--accent)"
                             : "var(--border)",
                           color: isErrorNode
-                            ? "#dc2626"
+                            ? "var(--err)"
                             : isSelected || isSignalHere
                               ? "var(--accent)"
                               : "var(--text)",
@@ -418,9 +418,9 @@ export function WorkflowPreview() {
             <div className="md:col-span-7 flex flex-col gap-1">
               <div className="flex items-center gap-1.5 text-xs font-semibold">
                 {mode === "error" && selected.id === "condition" ? (
-                  <AlertTriangle size={13} style={{ color: "#dc2626" }} />
+                  <AlertTriangle size={13} style={{ color: "var(--err)" }} />
                 ) : (
-                  <CheckCircle2 size={13} style={{ color: "#22c55e" }} />
+                  <CheckCircle2 size={13} style={{ color: "var(--ok)" }} />
                 )}
                 <span>{selected.label}</span>
               </div>

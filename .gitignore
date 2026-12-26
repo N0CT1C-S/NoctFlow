@@ -2,6 +2,8 @@ backend/target/
 backend/noctflow.db
 frontend/node_modules/
 frontend/dist/
+landing/node_modules/
+landing/.next/
 .env
 .env.*
 backend/.env

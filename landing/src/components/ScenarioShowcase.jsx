@@ -2,20 +2,18 @@
 
 import { useState } from "react";
 import { Bell, Clock, Cpu, GitBranch, Globe, Send, Webhook } from "lucide-react";
+import { useLang } from "./LanguageProvider";
 
-const SCENARIOS = [
+const SCENARIO_META = [
   {
     id: "uptime",
-    tab: "Uptime Alert Discord",
     icon: Clock,
-    title: "Monitor endpoint tiap 60 detik dan kirim alert otomatis",
-    desc: "Scheduler Tokio memeriksa status layanan secara berkala. Jika status non-2xx setelah retry habis, cabang error langsung mengirim peringatan ke Discord Webhook.",
-    nodes: [
-      { label: "Cron Trigger", sub: "*/1 * * * *", icon: Clock },
-      { label: "HTTP Check", sub: "GET /health", icon: Globe },
-      { label: "Notify Discord", sub: "error branch", icon: Bell },
-    ],
     payloadLabel: "discord-payload.json",
+    nodes: [
+      { icon: Clock, sub: "*/1 * * * *" },
+      { icon: Globe, sub: "GET /health" },
+      { icon: Bell, sub: "error branch" },
+    ],
     payload: `{
   "service": "api.prod",
   "status": 503,
@@ -26,16 +24,13 @@ const SCENARIOS = [
   },
   {
     id: "telegram",
-    tab: "Webhook + Filter Telegram",
     icon: Webhook,
-    title: "Validasi webhook masuk sebelum diteruskan ke tim",
-    desc: "Payload eksternal diterima di /api/hooks/payment, disaring berdasarkan status transaksi dengan node kondisi, lalu hanya event penting yang dikirim ke Telegram Bot.",
-    nodes: [
-      { label: "Webhook Masuk", sub: "/api/hooks/pay", icon: Webhook },
-      { label: "Filter Kondisi", sub: "status == paid", icon: GitBranch },
-      { label: "Telegram Bot", sub: "sendMessage", icon: Send },
-    ],
     payloadLabel: "telegram-event.json",
+    nodes: [
+      { icon: Webhook, sub: "/api/hooks/pay" },
+      { icon: GitBranch, sub: "status == paid" },
+      { icon: Send, sub: "sendMessage" },
+    ],
     payload: `{
   "event": "invoice.paid",
   "amount": 250000,
@@ -46,28 +41,39 @@ const SCENARIOS = [
   },
   {
     id: "ai",
-    tab: "AI Agent BYOK",
     icon: Cpu,
-    title: "Ringkas laporan atau tiket dengan API key milik sendiri",
-    desc: "Gunakan provider OpenAI-compatible (OpenAI, Groq, OpenRouter, DeepSeek, atau Ollama lokal) dengan placeholder {{ $env.AI_API_KEY }} terenkripsi AES-256-GCM.",
-    nodes: [
-      { label: "Webhook Tiket", sub: "/api/hooks/bug", icon: Webhook },
-      { label: "AI Agent BYOK", sub: "{{ $env.AI_KEY }}", icon: Cpu },
-      { label: "Notify Tim", sub: "summary JSON", icon: Bell },
-    ],
     payloadLabel: "ai-summary.json",
-    payload: `{
-  "model": "gpt-4o-mini",
-  "priority": "high",
-  "summary": "Timeout koneksi SQLite saat spike",
-  "redacted": true
-}`,
+    nodes: [
+      { icon: Webhook, sub: "/api/hooks/bug" },
+      { icon: Cpu, sub: "{{ $env.AI_KEY }}" },
+      { icon: Bell, sub: "summary JSON" },
+    ],
   },
 ];
 
 export function ScenarioShowcase() {
+  const { t } = useLang();
+  const copy = t.scenario;
   const [activeId, setActiveId] = useState("uptime");
-  const active = SCENARIOS.find((s) => s.id === activeId) || SCENARIOS[0];
+
+  const items = copy.items.map((item, idx) => ({
+    ...item,
+    ...SCENARIO_META[idx],
+    nodes: SCENARIO_META[idx].nodes.map((node, n) => ({
+      ...node,
+      label: item.nodes[n],
+    })),
+    payload:
+      SCENARIO_META[idx].payload ??
+      `{
+  "model": "gpt-4o-mini",
+  "priority": "high",
+  "summary": "${item.summary}",
+  "redacted": true
+}`,
+  }));
+
+  const active = items.find((s) => s.id === activeId) || items[0];
 
   return (
     <div className="flex flex-col gap-6">
@@ -77,23 +83,21 @@ export function ScenarioShowcase() {
             className="text-[11px] font-mono uppercase tracking-widest"
             style={{ color: "var(--accent)" }}
           >
-            Showcase Skenario
+            {copy.eyebrow}
           </span>
-          <h2 className="text-2xl sm:text-3xl font-semibold">
-            Siap dipakai untuk automasi harian tim maupun solo dev.
-          </h2>
+          <h2 className="text-2xl sm:text-3xl font-semibold">{copy.title}</h2>
         </div>
 
         <div
           role="tablist"
-          aria-label="Pilih skenario workflow"
+          aria-label={copy.aria}
           className="inline-flex flex-wrap gap-1.5 p-1 rounded-xl border self-start"
           style={{
             background: "var(--surface)",
             borderColor: "var(--border)",
           }}
         >
-          {SCENARIOS.map((item) => {
+          {items.map((item) => {
             const Icon = item.icon;
             const isActive = item.id === activeId;
             return (

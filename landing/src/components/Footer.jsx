@@ -3,10 +3,13 @@
 import { useState } from "react";
 import { Bug, ExternalLink, Github, X, AlertCircle } from "lucide-react";
 import { NoctLogo } from "./NoctLogo";
+import { useLang } from "./LanguageProvider";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
 export function Footer() {
+  const { t } = useLang();
+  const f = t.footer;
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -18,12 +21,12 @@ export function Footer() {
   const [fallbackUrl, setFallbackUrl] = useState("");
 
   function buildFallback() {
-    const t = title.trim() || "Laporan Bug NoctFlow";
-    const parts = [`**Deskripsi**\n${description.trim()}`];
-    if (steps.trim()) parts.push(`**Langkah Reproduksi**\n${steps.trim()}`);
-    if (includeMeta) parts.push(`**Info**\nHalaman: Landing Next.js`);
+    const title2 = title.trim() || f.bugTitle;
+    const parts = [`**${f.bodyDesc}**\n${description.trim()}`];
+    if (steps.trim()) parts.push(`**${f.bodySteps}**\n${steps.trim()}`);
+    if (includeMeta) parts.push(`**${f.bodyInfo}**\n${f.bodyMeta}`);
     return `https://github.com/N0CT1C-S/NoctFlow/issues/new?title=${encodeURIComponent(
-      t
+      title2
     )}&body=${encodeURIComponent(parts.join("\n\n"))}`;
   }
 
@@ -33,7 +36,7 @@ export function Footer() {
     setSent(false);
     setFallbackUrl("");
     if (!title.trim() || !description.trim()) {
-      setError("Judul dan deskripsi bug wajib diisi.");
+      setError(f.errRequired);
       return;
     }
     setLoading(true);
@@ -45,12 +48,12 @@ export function Footer() {
           title: title.trim(),
           description: description.trim(),
           steps: steps.trim() || null,
-          meta: includeMeta ? "NoctFlow Landing | Next.js" : null,
+          meta: includeMeta ? f.bodyMeta : null,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Gagal mengirim laporan bug.");
+        setError(data.error || f.errSend);
         return;
       }
       if (data.delivered) {
@@ -62,7 +65,7 @@ export function Footer() {
         setFallbackUrl(data.fallback_url || buildFallback());
       }
     } catch {
-      setError("Backend belum terjangkau. Gunakan fallback GitHub Issue.");
+      setError(f.errBackend);
       setFallbackUrl(buildFallback());
     } finally {
       setLoading(false);
@@ -82,7 +85,7 @@ export function Footer() {
           <div className="flex flex-col gap-1.5">
             <NoctLogo size="sm" />
             <p className="text-xs" style={{ color: "var(--text-dim)" }}>
-              Engine automasi lokal dan self-hosted berbasis Rust Axum &amp; SQLite.
+              {f.tagline}
             </p>
           </div>
 
@@ -118,7 +121,7 @@ export function Footer() {
               }}
             >
               <Bug size={14} />
-              <span>Laporkan Bug</span>
+              <span>{f.report}</span>
             </button>
           </div>
         </div>
@@ -138,14 +141,14 @@ export function Footer() {
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-2 text-sm font-semibold">
                 <Bug size={15} style={{ color: "var(--text-muted)" }} />
-                Laporkan Bug
+                {f.report}
               </span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 className="cursor-pointer"
                 style={{ color: "var(--text-muted)" }}
-                aria-label="Tutup modal"
+                aria-label={f.ariaClose}
               >
                 <X size={15} />
               </button>
@@ -153,14 +156,14 @@ export function Footer() {
 
             <div className="flex flex-col gap-1 text-xs">
               <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Judul
+                {f.labelTitle}
               </span>
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 maxLength={160}
                 required
-                placeholder="Ringkasan singkat masalah"
+                placeholder={f.phTitle}
                 className="rounded-lg px-3 py-2 border text-xs outline-none"
                 style={{
                   background: "var(--surface-alt)",
@@ -172,7 +175,7 @@ export function Footer() {
 
             <div className="flex flex-col gap-1 text-xs">
               <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Deskripsi bug
+                {f.labelDesc}
               </span>
               <textarea
                 value={description}
@@ -180,7 +183,7 @@ export function Footer() {
                 rows={3}
                 maxLength={3000}
                 required
-                placeholder="Jelaskan masalah yang terjadi"
+                placeholder={f.phDesc}
                 className="rounded-lg px-3 py-2 border text-xs outline-none resize-none"
                 style={{
                   background: "var(--surface-alt)",
@@ -192,14 +195,14 @@ export function Footer() {
 
             <div className="flex flex-col gap-1 text-xs">
               <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Langkah reproduksi (opsional)
+                {f.labelSteps}
               </span>
               <textarea
                 value={steps}
                 onChange={(e) => setSteps(e.target.value)}
                 rows={2}
                 maxLength={2000}
-                placeholder="1. Buka halaman ... 2. Klik ..."
+                placeholder={f.phSteps}
                 className="rounded-lg px-3 py-2 border text-xs outline-none resize-none"
                 style={{
                   background: "var(--surface-alt)",
@@ -218,11 +221,11 @@ export function Footer() {
                 checked={includeMeta}
                 onChange={(e) => setIncludeMeta(e.target.checked)}
               />
-              <span>Sertakan info halaman</span>
+              <span>{f.includeMeta}</span>
             </label>
 
             {error && (
-              <div className="flex items-center gap-1.5 text-[11px] text-rose-500">
+              <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--err)" }}>
                 <AlertCircle size={12} className="shrink-0" />
                 <span>{error}</span>
               </div>
@@ -233,11 +236,11 @@ export function Footer() {
                 className="px-3 py-2 rounded-lg border text-[11px]"
                 style={{
                   background: "var(--surface-alt)",
-                  borderColor: "#22c55e",
-                  color: "#22c55e",
+                  borderColor: "var(--ok)",
+                  color: "var(--ok)",
                 }}
               >
-                Laporan bug berhasil terkirim ke pemilik NoctFlow.
+                {f.sent}
               </div>
             )}
 
@@ -249,9 +252,7 @@ export function Footer() {
                   borderColor: "var(--border)",
                 }}
               >
-                <span style={{ color: "var(--text-muted)" }}>
-                  Webhook pemilik belum aktif. Lanjutkan via GitHub Issue dengan isi otomatis:
-                </span>
+                <span style={{ color: "var(--text-muted)" }}>{f.fallback}</span>
                 <a
                   href={fallbackUrl}
                   target="_blank"
@@ -264,7 +265,7 @@ export function Footer() {
                   }}
                 >
                   <ExternalLink size={12} />
-                  <span>Buka GitHub Issue</span>
+                  <span>{f.openIssue}</span>
                 </a>
               </div>
             )}
@@ -279,7 +280,7 @@ export function Footer() {
                   color: "var(--text-muted)",
                 }}
               >
-                Tutup
+                {f.close}
               </button>
               <button
                 type="submit"
@@ -290,7 +291,7 @@ export function Footer() {
                   color: "var(--accent-text)",
                 }}
               >
-                {loading ? "Mengirim..." : "Kirim Laporan"}
+                {loading ? f.sending : f.submit}
               </button>
             </div>
           </form>

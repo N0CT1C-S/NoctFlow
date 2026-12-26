@@ -2,18 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Activity, Cpu, HardDrive, Timer, Zap } from "lucide-react";
+import { useLang } from "./LanguageProvider";
 
 const LOAD_LABELS = ["Idle", "25 rps", "75 rps", "150 rps", "300 rps"];
 
 const METRICS = [
   {
     id: "latency",
-    label: "Latency",
     icon: Timer,
     unit: "ms",
-    direction: "Lebih rendah lebih baik",
-    summary: "P95 response time pada alur webhook ke filter kondisi dan SQLite write.",
-    badge: "9.4x lebih rendah",
     rustLabel: "2.1 ms",
     nodeLabel: "19.8 ms",
     rustBar: 11,
@@ -24,12 +21,8 @@ const METRICS = [
   },
   {
     id: "memory",
-    label: "Memori/RAM",
     icon: HardDrive,
     unit: "MB",
-    direction: "Lebih rendah lebih baik",
-    summary: "Pemakaian resident memory (RSS) dari idle sampai 300 permintaan per detik.",
-    badge: "11.6x lebih hemat",
     rustLabel: "~12 MB",
     nodeLabel: "~140–280 MB",
     rustBar: 9,
@@ -40,12 +33,8 @@ const METRICS = [
   },
   {
     id: "throughput",
-    label: "Throughput",
     icon: Activity,
     unit: "req/s",
-    direction: "Lebih tinggi lebih baik",
-    summary: "Kapasitas eksekusi paralel pada single instance 1 vCPU dengan runtime Tokio.",
-    badge: "3.8x lebih tinggi",
     rustLabel: "14.2k req/s",
     nodeLabel: "3.7k req/s",
     rustBar: 92,
@@ -57,12 +46,8 @@ const METRICS = [
   },
   {
     id: "coldstart",
-    label: "Cold Start",
     icon: Zap,
     unit: "ms",
-    direction: "Lebih rendah lebih baik",
-    summary: "Waktu inisialisasi binary sampai HTTP server siap menerima webhook pertama.",
-    badge: "26x lebih cepat",
     rustLabel: "< 50 ms",
     nodeLabel: "~900–1800 ms",
     rustBar: 6,
@@ -74,38 +59,10 @@ const METRICS = [
 ];
 
 const RUST_ADVANTAGES = [
-  {
-    id: "memory",
-    title: "Efisiensi Memori",
-    percent: 32,
-    color: "var(--seg-1)",
-    stat: "~12 MB idle",
-    detail: "Tanpa overhead VM atau runtime JavaScript besar. Cocok untuk VPS kecil dan self-hosted jangka panjang.",
-  },
-  {
-    id: "speed",
-    title: "Kecepatan Eksekusi",
-    percent: 28,
-    color: "var(--seg-2)",
-    stat: "Tokio async",
-    detail: "Kompilasi native ke machine code dengan scheduler non-blocking untuk routing HTTP dan eksekusi node paralel.",
-  },
-  {
-    id: "gc",
-    title: "Stabilitas Tanpa GC",
-    percent: 22,
-    color: "var(--seg-3)",
-    stat: "0 GC pause",
-    detail: "Ownership model Rust menjaga latency tetap konsisten tanpa lonjakan pause akibat garbage collector.",
-  },
-  {
-    id: "binary",
-    title: "Ukuran Binary Ringan",
-    percent: 18,
-    color: "var(--seg-4)",
-    stat: "Single binary",
-    detail: "Distribusi dan restart lebih cepat tanpa ratusan folder node_modules maupun dependensi runtime eksternal.",
-  },
+  { id: "memory", percent: 32, color: "var(--seg-1)", stat: "~12 MB idle" },
+  { id: "speed", percent: 28, color: "var(--seg-2)", stat: "Async runtime" },
+  { id: "gc", percent: 22, color: "var(--seg-3)", stat: "0 GC pause" },
+  { id: "binary", percent: 18, color: "var(--seg-4)", stat: "Single binary" },
 ];
 
 function buildChartGeometry(values, maxY, width, height, pad) {
@@ -129,15 +86,22 @@ function buildChartGeometry(values, maxY, width, height, pad) {
 }
 
 export function BenchmarkDashboard() {
+  const { t } = useLang();
+  const copy = t.bench;
   const sectionRef = useRef(null);
   const [inView, setInView] = useState(false);
   const [metricId, setMetricId] = useState("latency");
   const [activeSegId, setActiveSegId] = useState("memory");
   const [chartSeed, setChartSeed] = useState(0);
 
-  const metric = METRICS.find((m) => m.id === metricId) || METRICS[0];
+  const meta = METRICS.find((m) => m.id === metricId) || METRICS[0];
+  const metric = { ...meta, ...copy.metrics[meta.id] };
+  const advantages = RUST_ADVANTAGES.map((seg) => ({
+    ...seg,
+    ...copy.advantages[seg.id],
+  }));
   const activeSeg =
-    RUST_ADVANTAGES.find((s) => s.id === activeSegId) || RUST_ADVANTAGES[0];
+    advantages.find((s) => s.id === activeSegId) || advantages[0];
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -188,7 +152,7 @@ export function BenchmarkDashboard() {
   const radius = 70;
   const circumference = 2 * Math.PI * radius;
   let runningOffset = 0;
-  const donutSegments = RUST_ADVANTAGES.map((seg) => {
+  const donutSegments = advantages.map((seg) => {
     const len = (seg.percent / 100) * circumference;
     const gap = 3;
     const visibleLen = Math.max(0, len - gap);
@@ -216,11 +180,9 @@ export function BenchmarkDashboard() {
               className="text-[11px] font-mono uppercase tracking-widest"
               style={{ color: "var(--accent)" }}
             >
-              Analisis Performa
+              {copy.eyebrow}
             </span>
-            <h2 className="text-xl sm:text-2xl font-semibold">
-              NoctFlow (Rust Axum) vs Node.js
-            </h2>
+            <h2 className="text-xl sm:text-2xl font-semibold">{copy.title}</h2>
             <p className="text-xs sm:text-sm" style={{ color: "var(--text-muted)" }}>
               {metric.summary}
             </p>
@@ -244,7 +206,7 @@ export function BenchmarkDashboard() {
             borderColor: "var(--border)",
           }}
           role="tablist"
-          aria-label="Pilih metrik benchmark"
+          aria-label={copy.eyebrow}
         >
           {METRICS.map((item) => {
             const Icon = item.icon;
@@ -267,7 +229,7 @@ export function BenchmarkDashboard() {
                   size={13}
                   style={{ color: active ? "var(--accent)" : "currentColor" }}
                 />
-                <span>{item.label}</span>
+                <span>{copy.metrics[item.id].label}</span>
               </button>
             );
           })}
@@ -283,7 +245,9 @@ export function BenchmarkDashboard() {
         >
           <div className="flex items-center justify-between text-[11px] font-mono">
             <span style={{ color: "var(--text-dim)" }}>{metric.direction}</span>
-            <span style={{ color: "var(--text-muted)" }}>satuan: {metric.unit}</span>
+            <span style={{ color: "var(--text-muted)" }}>
+              {copy.unitLabel} {metric.unit}
+            </span>
           </div>
 
           <div className="flex flex-col gap-2.5 font-mono text-[11px]">
@@ -312,7 +276,7 @@ export function BenchmarkDashboard() {
 
             <div className="flex items-center gap-3">
               <span className="w-20 shrink-0" style={{ color: "var(--text-dim)" }}>
-                Node.js
+                Traditional runtime
               </span>
               <div className="flex-1 h-2.5 rounded-full overflow-hidden" style={{ background: "var(--surface)" }}>
                 <svg className="w-full h-full block" viewBox="0 0 100 10" preserveAspectRatio="none">
@@ -345,16 +309,16 @@ export function BenchmarkDashboard() {
         >
           <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] font-mono">
             <span style={{ color: "var(--text-muted)" }}>
-              Kurva beban ({metric.label})
+              {copy.loadCurve} ({metric.label})
             </span>
             <div className="flex items-center gap-4">
               <span className="inline-flex items-center gap-1.5" style={{ color: "var(--text)" }}>
                 <span className="w-2.5 h-0.5 rounded-full" style={{ background: "var(--accent)" }} />
-                Rust Axum
+                NoctFlow
               </span>
               <span className="inline-flex items-center gap-1.5" style={{ color: "var(--text-dim)" }}>
                 <span className="w-2.5 h-0.5 rounded-full" style={{ background: "var(--chart-node)" }} />
-                Node.js
+                Traditional runtime
               </span>
             </div>
           </div>
@@ -365,7 +329,7 @@ export function BenchmarkDashboard() {
               viewBox={`0 0 ${svgW} ${svgH}`}
               className="w-full h-auto block"
               role="img"
-              aria-label={`Grafik area perbandingan ${metric.label} NoctFlow vs Node.js`}
+              aria-label={copy.ariaArea.replace("{label}", metric.label)}
             >
               <defs>
                 <linearGradient id={`noctRustGrad-${chartSeed}`} x1="0" y1="0" x2="0" y2="1">
@@ -500,13 +464,11 @@ export function BenchmarkDashboard() {
             className="text-[11px] font-mono uppercase tracking-widest"
             style={{ color: "var(--accent)" }}
           >
-            Komposisi Engine
+            {copy.segEyebrow}
           </span>
-          <h3 className="text-lg sm:text-xl font-semibold">
-            Keunggulan Arsitektur Rust
-          </h3>
+          <h3 className="text-lg sm:text-xl font-semibold">{copy.segTitle}</h3>
           <p className="text-xs sm:text-sm" style={{ color: "var(--text-muted)" }}>
-            Arahkan kursor atau klik segmen untuk melihat kontribusi tiap pilar performa NoctFlow.
+            {copy.segHint}
           </p>
         </div>
 
@@ -516,7 +478,7 @@ export function BenchmarkDashboard() {
               viewBox="0 0 192 192"
               className="w-full h-full -rotate-90"
               role="img"
-              aria-label="Donut chart keunggulan engine Rust NoctFlow"
+              aria-label={copy.ariaDonut}
             >
               <circle
                 cx="96"
@@ -606,7 +568,7 @@ export function BenchmarkDashboard() {
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          {RUST_ADVANTAGES.map((seg) => {
+          {advantages.map((seg) => {
             const isSelected = seg.id === activeSegId;
             return (
               <button

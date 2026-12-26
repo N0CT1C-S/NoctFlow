@@ -45,8 +45,8 @@
 </script>
 
 <div
-  class="relative min-w-[180px] px-3 py-2.5 rounded-xl border flex items-center gap-2.5"
-  style="background: var(--surface); color: var(--text); border-color: {hasError ? '#dc2626' : selected ? 'var(--accent)' : 'var(--border)'}; box-shadow: {hasError ? '0 0 0 1px #dc2626' : selected ? '0 0 0 1px var(--accent)' : '0 2px 10px rgba(0,0,0,0.08)'}; transition: border-color 180ms ease, opacity 180ms ease;"
+  class="noct-node-card relative min-w-[184px] px-3.5 py-2.5 rounded-xl border flex items-center gap-2.5"
+  style="background: var(--surface); color: var(--text); border-color: {hasError ? '#dc2626' : selected ? 'var(--accent)' : 'var(--border)'}; box-shadow: {hasError ? '0 0 0 1px #dc2626, 0 4px 12px rgba(220,38,38,0.12)' : selected ? '0 0 0 1px var(--accent), 0 6px 16px rgba(0,0,0,0.12)' : '0 2px 10px rgba(0,0,0,0.06)'}; transform: {selected ? 'scale(1.015)' : 'scale(1)'};"
 >
   <Handle type="target" position={Position.Top} />
 
