@@ -75,6 +75,10 @@ button:active:not(:disabled) {
 
 .svelte-flow {
   background-color: var(--canvas) !important;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px) !important;
+  background-size: 32px 32px !important;
   --xy-background-color: var(--canvas);
   --xy-node-background-color: var(--surface);
   --xy-node-border-color: var(--border);
