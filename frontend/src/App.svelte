@@ -1,4 +1,22 @@
 <script>
+
+  let activeFlowStep = 0;
+  let flowLocked = false;
+  const flowSteps = [
+    { id: 0, title: "Trigger", desc: "Terima event webhook" },
+    { id: 1, title: "Eksekusi", desc: "HTTP atau shell 30s" },
+    { id: 2, title: "Percabangan", desc: "Keputusan true / false" },
+  ];
+  let flowTimer;
+  $: {
+    clearInterval(flowTimer);
+    if (!flowLocked) {
+      flowTimer = setInterval(() => {
+        activeFlowStep = (activeFlowStep + 1) % 3;
+      }, 2600);
+    }
+  }
+
   import { onMount } from "svelte";
   import { SvelteFlow, Background, Controls, MiniMap } from "@xyflow/svelte";
   import NoctNode from "./NoctNode.svelte";
@@ -1678,8 +1696,9 @@
             </p>
           </div>
 
-          <div
+                    <div
             class="noct-auth-soft rounded-xl border p-4 sm:p-5 flex flex-col gap-3.5"
+            on:mouseleave={() => (flowLocked = false)}
           >
             <div
               class="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider"
@@ -1689,68 +1708,68 @@
               <span>3 Langkah</span>
             </div>
 
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              {#each flowSteps as step, idx}
+                <button
+                  type="button"
+                  on:click={() => { activeFlowStep = step.id; flowLocked = true; }}
+                  on:mouseenter={() => { activeFlowStep = step.id; flowLocked = true; }}
+                  class="flex-1 min-w-0 rounded-xl border p-3 flex flex-col gap-1 text-left cursor-pointer transition-all duration-200"
+                  style="background: {activeFlowStep === step.id ? 'var(--surface-hover)' : 'var(--surface)'}; border-color: {activeFlowStep === step.id ? 'var(--accent, #D95F2B)' : 'var(--border)'}; transform: {activeFlowStep === step.id ? 'translateY(-1px)' : 'translateY(0)'};"
+                >
+                  <span class="inline-flex items-center gap-1.5 text-xs font-medium">
+                    {#if step.id === 0}
+                      <Zap size={13} style="color: {activeFlowStep === step.id ? '#D95F2B' : 'var(--text-muted)'};" />
+                    {:else if step.id === 1}
+                      <Terminal size={13} style="color: {activeFlowStep === step.id ? '#D95F2B' : 'var(--text-muted)'};" />
+                    {:else}
+                      <GitBranch size={13} style="color: {activeFlowStep === step.id ? '#D95F2B' : 'var(--text-muted)'};" />
+                    {/if}
+                    {step.title}
+                  </span>
+                  <span
+                    class="text-[10px] font-mono truncate"
+                    style="color: {activeFlowStep === step.id ? 'var(--text-muted)' : 'var(--text-dim)'};"
+                  >
+                    {step.desc}
+                  </span>
+                </button>
+
+                {#if idx < flowSteps.length - 1}
+                  <div
+                    class="hidden sm:block w-5 h-px shrink-0 transition-colors duration-200"
+                    style="background: {activeFlowStep > step.id ? 'var(--accent, #D95F2B)' : 'var(--border-strong)'};"
+                  ></div>
+                {/if}
+              {/each}
+            </div>
+
             <div
-              class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+              class="rounded-lg border px-3 py-2.5 flex items-start gap-2.5"
+              style="background: var(--surface); border-color: var(--border);"
             >
-              <div
-                class="flex-1 min-w-0 rounded-xl border p-3 flex flex-col gap-1"
-                style="background: var(--surface); border-color: var(--border);"
+              <span
+                class="w-6 h-6 rounded-md border flex items-center justify-center shrink-0 mt-0.5"
+                style="background: var(--surface-alt); border-color: var(--border); color: var(--accent, #D95F2B);"
               >
-                <span
-                  class="inline-flex items-center gap-1.5 text-xs font-medium"
-                >
-                  <Zap size={13} style="color: #f59e0b;" /> Trigger
-                </span>
-                <span
-                  class="text-[10px] font-mono truncate"
-                  style="color: var(--text-dim);"
-                >
-                  Terima event webhook
-                </span>
-              </div>
-
-              <div
-                class="hidden sm:block w-4 h-px shrink-0"
-                style="background: var(--border-strong);"
-              ></div>
-
-              <div
-                class="flex-1 min-w-0 rounded-xl border p-3 flex flex-col gap-1"
-                style="background: var(--surface); border-color: var(--border);"
-              >
-                <span
-                  class="inline-flex items-center gap-1.5 text-xs font-medium"
-                >
-                  <Terminal size={13} style="color: #22c55e;" /> Eksekusi
-                </span>
-                <span
-                  class="text-[10px] font-mono truncate"
-                  style="color: var(--text-dim);"
-                >
-                  HTTP atau shell 30s
-                </span>
-              </div>
-
-              <div
-                class="hidden sm:block w-4 h-px shrink-0"
-                style="background: var(--border-strong);"
-              ></div>
-
-              <div
-                class="flex-1 min-w-0 rounded-xl border p-3 flex flex-col gap-1"
-                style="background: var(--surface); border-color: var(--border);"
-              >
-                <span
-                  class="inline-flex items-center gap-1.5 text-xs font-medium"
-                >
-                  <GitBranch size={13} style="color: #a855f7;" /> Percabangan
-                </span>
-                <span
-                  class="text-[10px] font-mono truncate"
-                  style="color: var(--text-dim);"
-                >
-                  Keputusan true / false
-                </span>
+                {#if activeFlowStep === 0}
+                  <Zap size={12} />
+                {:else if activeFlowStep === 1}
+                  <Terminal size={12} />
+                {:else}
+                  <GitBranch size={12} />
+                {/if}
+              </span>
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-semibold">{flowSteps[activeFlowStep].title}</span>
+                  <span class="text-[10px] font-mono" style="color: var(--accent, #D95F2B);">
+                    0{activeFlowStep + 1}/03
+                  </span>
+                </div>
+                <p class="text-[11px] leading-relaxed" style="color: var(--text-muted);">
+                  {flowSteps[activeFlowStep].desc}
+                </p>
               </div>
             </div>
           </div>
