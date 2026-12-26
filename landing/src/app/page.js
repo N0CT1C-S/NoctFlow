@@ -71,7 +71,7 @@ export default function HomePage() {
                 }}
               >
                 <Gauge size={12} style={{ color: "var(--accent)" }} />
-                Self-Hosted · SQLite · Ringan
+                {t.home.badge || "Self-Hosted · SQLite · Ringan"}
               </span>
 
               <h1 className="text-3xl sm:text-5xl font-bold leading-[1.08] tracking-tight">
@@ -262,7 +262,7 @@ export default function HomePage() {
           </ScrollReveal>
         </section>
 
-        <section id="faq" className="max-w-6xl mx-auto px-5 sm:px-8 pt-20 pb-24 min-h-[70vh] scroll-mt-24">
+        <section id="faq" className="max-w-6xl mx-auto px-5 sm:px-8 pt-20 pb-24 scroll-mt-24">
           <ScrollReveal>
             <FaqAccordion />
           </ScrollReveal>

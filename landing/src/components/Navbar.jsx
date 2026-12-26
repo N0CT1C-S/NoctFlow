@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Menu, Moon, Sun, X } from "lucide-react";
 import { NoctLogo } from "./NoctLogo";
@@ -17,6 +17,7 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [activeId, setActiveId] = useState("fitur");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const clickLockRef = useRef(0);
 
   const navItems = NAV_IDS.map((id) => ({
     id,
@@ -26,6 +27,10 @@ export function Navbar() {
 
   useEffect(() => {
     function handleScroll() {
+      if (Date.now() < clickLockRef.current) {
+        setScrolled(window.scrollY > 12);
+        return;
+      }
       const y = window.scrollY;
       setScrolled(y > 12);
 
@@ -79,7 +84,7 @@ export function Navbar() {
                 key={item.id}
                 href={item.href}
                 data-active={isActive ? "true" : "false"}
-                onClick={() => setActiveId(item.id)}
+                onClick={() => { clickLockRef.current = Date.now() + 700; setActiveId(item.id); }}
                 className="noct-nav-link py-1 text-sm font-medium whitespace-nowrap"
                 style={{
                   color: isActive ? "var(--text)" : "var(--text-muted)",
@@ -151,10 +156,7 @@ export function Navbar() {
               <a
                 key={item.id}
                 href={item.href}
-                onClick={() => {
-                  setActiveId(item.id);
-                  setMobileOpen(false);
-                }}
+                onClick={() => { clickLockRef.current = Date.now() + 700; setActiveId(item.id); setMobileOpen(false); }}
                 className="noct-tab px-3 py-2 rounded-lg text-sm font-medium flex items-center justify-between"
                 style={{
                   background: isActive ? "var(--surface-alt)" : "transparent",

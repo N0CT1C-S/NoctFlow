@@ -25,7 +25,19 @@ const FAQ_TEXT = {
       {
         q: "Bagaimana cara install dan deploy NoctFlow?",
         a: "Siapkan environment variable ENCRYPTION_KEY, jalankan binary backend beserta frontend editor, dan arahkan reverse proxy jika digunakan di VPS.",
+      },,
+      {
+        q: "Apakah bisa dijalankan di VPS kecil atau Raspberry Pi?",
+        a: "Bisa. Karena core engine dan SQLite lokal sangat hemat memori, NoctFlow tetap responsif di VPS 1 vCPU dengan RAM 512 MB–1 GB.",
       },
+      {
+        q: "Apa yang terjadi jika salah satu node gagal saat eksekusi?",
+        a: "Setiap node mendukung konfigurasi retry otomatis dan opsi Continue on Fail sehingga alur bisa dialihkan ke cabang error atau mengirim alert ke Discord/Telegram.",
+      },
+      {
+        q: "Apakah mendukung trigger webhook dan jadwal cron sekaligus?",
+        a: "Ya. Satu workflow bisa dijalankan melalui webhook HTTP, jadwal cron berkala, maupun eksekusi manual langsung dari visual editor.",
+      }
     ],
   },
   en: {
@@ -48,7 +60,19 @@ const FAQ_TEXT = {
       {
         q: "How do I install and deploy NoctFlow?",
         a: "Set the ENCRYPTION_KEY environment variable, run the backend binary alongside the frontend editor, and place a reverse proxy in front if deploying on a VPS.",
+      },,
+      {
+        q: "Can it run on a small VPS or Raspberry Pi?",
+        a: "Yes. With a lightweight core engine and local SQLite storage, NoctFlow stays responsive on a 1 vCPU VPS with 512 MB–1 GB RAM.",
       },
+      {
+        q: "What happens if a node fails during execution?",
+        a: "Nodes support automatic retries and Continue on Fail, allowing you to route errors to a fallback branch or send alerts to Discord and Telegram.",
+      },
+      {
+        q: "Does it support both webhooks and cron schedules?",
+        a: "Yes. Workflows can be triggered via HTTP webhooks, recurring cron schedules, or manual runs directly from the visual editor.",
+      }
     ],
   },
   zh: {
@@ -71,7 +95,19 @@ const FAQ_TEXT = {
       {
         q: "如何安装和部署 NoctFlow？",
         a: "配置环境变量 ENCRYPTION_KEY，运行后端服务和前端编辑器；若部署在 VPS 上，建议搭配反向代理。",
+      },,
+      {
+        q: "可以在小型 VPS 或树莓派上运行吗？",
+        a: "可以。凭借轻量核心引擎与本地 SQLite，NoctFlow 在 1 vCPU、512 MB–1 GB 内存的 VPS 上依然流畅。",
       },
+      {
+        q: "如果某个节点执行失败会怎样？",
+        a: "节点支持自动重试与失败继续（Continue on Fail），可将错误引导至备用分支或发送 Discord/Telegram 告警。",
+      },
+      {
+        q: "是否同时支持 Webhook 和 Cron 定时触发？",
+        a: "是的。工作流可通过 HTTP Webhook、Cron 定时任务或在可视化编辑器中手动触发。",
+      }
     ],
   },
   ja: {
@@ -94,7 +130,19 @@ const FAQ_TEXT = {
       {
         q: "インストールとデプロイ方法は？",
         a: "環境変数 ENCRYPTION_KEY を設定し、バックエンドとフロントエンドを起動してください。VPS で運用する場合はリバースプロキシを併用します。",
+      },,
+      {
+        q: "小さな VPS や Raspberry Pi でも動きますか？",
+        a: "はい。軽量なコアエンジンとローカル SQLite のため、1 vCPU・RAM 512 MB〜1 GB の VPS でも快適に動作します。",
       },
+      {
+        q: "実行中にノードが失敗したらどうなりますか？",
+        a: "自動リトライと Continue on Fail に対応しており、エラー分岐へのルーティングや Discord・Telegram への通知が可能です。",
+      },
+      {
+        q: "Webhook と Cron スケジュールの両方に対応していますか？",
+        a: "はい。HTTP Webhook、Cron による定期実行、ビジュアルエディタからの手動実行に対応しています。",
+      }
     ],
   },
 };

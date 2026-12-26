@@ -19,6 +19,7 @@ export const TEXT = {
       bahasa: "Pilih bahasa",
     },
     home: {
+      badge: "Self-Hosted · SQLite · Ringan",
       heroTitle: "Otomasi workflow tanpa beban server.",
       heroDesc:
         "Rangkai alur node-based dari webhook, HTTP, AI Agent BYOK, hingga notifikasi Telegram dan Discord dalam satu binary ringan tanpa ketergantungan cloud pihak ketiga.",
@@ -269,6 +270,7 @@ export const TEXT = {
       bahasa: "Select language",
     },
     home: {
+      badge: "Self-Hosted · SQLite · Lightweight",
       heroTitle: "Workflow automation without the server bloat.",
       heroDesc:
         "Compose node-based flows from webhooks, HTTP, BYOK AI Agents, to Telegram and Discord notifications in one lightweight binary with no third-party cloud dependency.",
@@ -518,6 +520,7 @@ export const TEXT = {
       bahasa: "选择语言",
     },
     home: {
+      badge: "自托管 · SQLite · 轻量",
       heroTitle: "轻量运行工作流，减少服务器负担。",
       heroDesc:
         "从 Webhook、HTTP、BYOK AI 代理到 Telegram 与 Discord 通知，全部整合在一个轻量二进制中，无需依赖第三方云服务。",
@@ -761,6 +764,7 @@ export const TEXT = {
       bahasa: "言語を選択",
     },
     home: {
+      badge: "セルフホスト · SQLite · 軽量",
       heroTitle: "サーバー負荷を抑えたワークフロー自動化。",
       heroDesc:
         "Webhook、HTTP、BYOK AI エージェント、Telegram/Discord 通知まで、軽量な単一バイナリで完結。外部クラウドに依存しません。",
