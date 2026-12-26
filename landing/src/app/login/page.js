@@ -22,6 +22,8 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { NoctLogo } from "@/components/NoctLogo";
+import { MeshBackground } from "@/components/MeshBackground";
+
 import { useTheme } from "@/components/ThemeProvider";
 import { useLang } from "@/components/LanguageProvider";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -108,6 +110,7 @@ export default function LoginPage() {
       className="min-h-screen flex flex-col"
       style={{ color: "var(--text)" }}
     >
+      <MeshBackground />
       <header
         className="h-16 px-5 sm:px-8 border-b flex items-center justify-between shrink-0"
         style={{
@@ -168,17 +171,7 @@ export default function LoginPage() {
             opacity: 0.9,
           }}
         />
-        <div
-          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, var(--accent) 1px, transparent 1px), linear-gradient(to bottom, var(--accent) 1px, transparent 1px)",
-            backgroundSize: "36px 36px",
-            opacity: gridPos.active ? 0.75 : 0,
-            WebkitMaskImage: `radial-gradient(300px circle at ${gridPos.x}px ${gridPos.y}px, black, transparent)`,
-            maskImage: `radial-gradient(300px circle at ${gridPos.x}px ${gridPos.y}px, black, transparent)`,
-          }}
-        />
+
         <div
           className="relative z-10 noct-enter w-full max-w-[980px] rounded-2xl border overflow-hidden grid grid-cols-1 lg:grid-cols-12"
           style={{
@@ -585,10 +578,40 @@ export default function LoginPage() {
                 </svg>
                 {l.github}
               </a>
+                          <div className="flex items-center gap-3 my-0.5">
+                <div className="flex-1 h-px" style={{ background: "var(--border)" }} />
+                <span className="text-[10px] font-mono uppercase tracking-wider" style={{ color: "var(--text-dim)" }}>
+                  ATAU
+                </span>
+                <div className="flex-1 h-px" style={{ background: "var(--border)" }} />
+              </div>
+
+              <a
+                href={`${API_URL}/api/auth/google`}
+                className="noct-btn py-2.5 rounded-xl border text-center text-xs font-semibold flex items-center justify-center gap-2"
+                style={{
+                  background: "var(--surface)",
+                  color: "var(--text)",
+                  borderColor: "var(--border)",
+                }}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.2-1.4 3.6-5.5 3.6-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.6-2.5C16.8 3.1 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12S6.6 21.8 12 21.8c6.9 0 9.6-4.8 9.6-7.3 0-.5-.1-.9-.1-1.3H12z" />
+                </svg>
+                Masuk dengan Google
+              </a>
+
+              <div className="flex items-center justify-between pt-1 text-[11px]" style={{ color: "var(--text-muted)" }}>
+                <Link href="/forgot-password" className="hover:underline">Lupa password?</Link>
+                <Link href="/reset-password" className="hover:underline">Punya token reset?</Link>
+              </div>
             </form>
           </section>
         </div>
-      </main>
+            </main>
+      <footer className="relative z-10 py-4 text-center text-[11px]" style={{ color: "var(--text-dim)" }}>
+        Dibangun untuk alur kerja yang tenang, cepat, dan sepenuhnya dalam kendalimu.
+      </footer>
     </div>
   );
 }
