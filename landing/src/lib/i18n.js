@@ -124,7 +124,7 @@ export const TEXT = {
       loadCurve: "Kurva beban",
       ariaArea: "Grafik area perbandingan {label} NoctFlow vs Node.js",
       segEyebrow: "Komposisi Engine",
-      segTitle: "Keunggulan Arsitektur",
+      segTitle: "Keunggulan Arsitektur NoctFlow",
       segHint:
         "Arahkan kursor atau klik segmen untuk melihat kontribusi tiap pilar performa NoctFlow.",
       ariaDonut: "Donut chart keunggulan engine NoctFlow",
@@ -158,22 +158,22 @@ export const TEXT = {
         memory: {
           title: "Efisiensi Memori",
           detail:
-            "Penggunaan memori tetap rendah, cocok untuk VPS kecil dan server yang berjalan dalam jangka panjang.",
+            "Pemakaian memori tetap rendah sehingga bisa berjalan di VPS kecil tanpa menambah sumber daya.",
         },
         speed: {
           title: "Kecepatan Eksekusi",
           detail:
-            "Pemrosesan non-blocking membantu menangani permintaan HTTP dan eksekusi node paralel dengan cepat.",
+            "Pemrosesan non-blocking menangani permintaan HTTP dan eksekusi node paralel tanpa saling menunggu.",
         },
         gc: {
-          title: "Stabilitas Tanpa GC",
+          title: "Latensi Stabil",
           detail:
-            "Penggunaan sumber daya yang terkendali membantu menjaga waktu respons tetap konsisten saat beban berubah.",
+            "Penggunaan sumber daya terkendali menjaga waktu respons tetap konsisten saat beban naik.",
         },
         binary: {
-          title: "Ukuran Binary Ringan",
+          title: "Distribusi Ringkas",
           detail:
-            "Paket aplikasi ringkas mempercepat distribusi dan restart tanpa tumpukan dependensi runtime.",
+            "Satu paket aplikasi tanpa tumpukan dependensi membuat instalasi dan restart berjalan cepat.",
         },
       },
     },
@@ -374,7 +374,7 @@ export const TEXT = {
       loadCurve: "Load curve",
       ariaArea: "Area chart comparing {label} of NoctFlow vs Node.js",
       segEyebrow: "Engine Composition",
-      segTitle: "Architecture Advantages",
+      segTitle: "NoctFlow Architecture Advantages",
       segHint:
         "Hover or click a segment to see each performance pillar of NoctFlow.",
       ariaDonut: "NoctFlow engine advantage donut chart",
@@ -408,22 +408,22 @@ export const TEXT = {
         memory: {
           title: "Memory Efficiency",
           detail:
-            "Low memory use makes it a good fit for small VPS instances and long-running self-hosted servers.",
+            "Memory use stays low, so it runs on small VPS instances without extra resources.",
         },
         speed: {
           title: "Execution Speed",
           detail:
-            "Non-blocking processing helps handle HTTP requests and parallel node execution with low overhead.",
+            "Non-blocking processing handles HTTP requests and parallel node execution without waiting on each other.",
         },
         gc: {
-          title: "GC-Free Stability",
+          title: "Stable Latency",
           detail:
-            "Controlled resource use helps keep response times consistent as workloads change.",
+            "Controlled resource use keeps response times consistent as load increases.",
         },
         binary: {
-          title: "Lightweight Binary",
+          title: "Compact Distribution",
           detail:
-            "A compact application package makes distribution and restarts faster, without a large runtime dependency tree.",
+            "A single application package with no dependency pile keeps installs and restarts fast.",
         },
       },
     },
@@ -623,7 +623,7 @@ export const TEXT = {
       loadCurve: "负载曲线",
       ariaArea: "NoctFlow 与 Node.js 的{label}面积对比图",
       segEyebrow: "引擎构成",
-      segTitle: "架构优势",
+      segTitle: "NoctFlow 架构优势",
       segHint: "悬停或点击扇区查看 NoctFlow 各性能支柱的贡献。",
       ariaDonut: "NoctFlow 引擎优势环形图",
       metrics: {
@@ -655,19 +655,19 @@ export const TEXT = {
       advantages: {
         memory: {
           title: "内存效率",
-          detail: "保持较低内存占用，适合小型 VPS 与长期自托管服务器。",
+          detail: "内存占用保持低位，可在小型 VPS 上运行，无需额外资源。",
         },
         speed: {
           title: "执行速度",
-          detail: "采用非阻塞处理方式，高效处理 HTTP 请求与并行节点执行。",
+          detail: "非阻塞处理让 HTTP 请求与节点并行执行互不等待。",
         },
         gc: {
-          title: "无 GC 的稳定性",
-          detail: "控制资源使用，有助于在负载变化时保持响应时间稳定。",
+          title: "延迟稳定",
+          detail: "资源使用可控，负载上升时仍能保持响应时间稳定。",
         },
         binary: {
-          title: "轻量二进制",
-          detail: "应用包体积精简，便于分发和重启，也无需庞大的运行时依赖。",
+          title: "精简分发",
+          detail: "单一应用包、无庞大依赖树，安装与重启都很快速。",
         },
       },
     },
@@ -866,7 +866,7 @@ export const TEXT = {
       loadCurve: "負荷カーブ",
       ariaArea: "NoctFlow と Node.js の{label}比較エリアチャート",
       segEyebrow: "エンジン構成",
-      segTitle: "アーキテクチャの優位性",
+      segTitle: "NoctFlow アーキテクチャの優位性",
       segHint: "セグメントにホバーまたはクリックして、NoctFlow の各性能要素を確認します。",
       ariaDonut: "NoctFlow エンジンの優位性ドーナツチャート",
       metrics: {
@@ -898,19 +898,19 @@ export const TEXT = {
       advantages: {
         memory: {
           title: "メモリ効率",
-          detail: "メモリ使用量を抑え、小型 VPS や長期運用のセルフホスト環境に適しています。",
+          detail: "メモリ使用量を低く抑え、小型 VPS でも追加リソースなしで動作します。",
         },
         speed: {
           title: "実行速度",
-          detail: "ノンブロッキング処理で、HTTP リクエストとノードの並列実行を効率よく処理します。",
+          detail: "ノンブロッキング処理により、HTTP リクエストとノードの並列実行が互いを待たずに進みます。",
         },
         gc: {
-          title: "GC なしの安定性",
-          detail: "リソース使用を制御し、負荷が変化しても応答時間を安定させやすくします。",
+          title: "安定したレイテンシ",
+          detail: "リソース使用を制御し、負荷が増えても応答時間を安定させます。",
         },
         binary: {
-          title: "軽量バイナリ",
-          detail: "コンパクトなアプリケーションパッケージで、配布と再起動が簡単。大規模なランタイム依存もありません。",
+          title: "コンパクトな配布",
+          detail: "依存関係の山がない単一のアプリケーションパッケージで、導入と再起動が迅速です。",
         },
       },
     },

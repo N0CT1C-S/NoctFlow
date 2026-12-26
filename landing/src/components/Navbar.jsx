@@ -21,7 +21,7 @@ export function Navbar() {
   const navItems = NAV_IDS.map((id) => ({
     id,
     label: t.nav[id],
-    href: `/#${id}`,
+    href: `#${id}`,
   }));
 
   useEffect(() => {
@@ -29,11 +29,10 @@ export function Navbar() {
       const y = window.scrollY;
       setScrolled(y > 12);
 
-      const offset = y + 140;
       let current = "fitur";
       for (const id of NAV_IDS) {
         const el = document.getElementById(id);
-        if (el && el.offsetTop <= offset) {
+        if (el && el.getBoundingClientRect().top <= 160) {
           current = id;
         }
       }

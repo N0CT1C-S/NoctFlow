@@ -11,57 +11,57 @@ const METRICS = [
     id: "latency",
     icon: Timer,
     unit: "ms",
-    rustLabel: "2.1 ms",
-    nodeLabel: "19.8 ms",
-    rustBar: 11,
-    nodeBar: 86,
+    primaryLabel: "2.1 ms",
+    secondaryLabel: "19.8 ms",
+    primaryBar: 11,
+    secondaryBar: 86,
     maxY: 60,
-    rustSeries: [0.8, 1.2, 1.6, 2.1, 3.4],
-    nodeSeries: [6.5, 11.4, 15.8, 19.8, 49.0],
+    primarySeries: [0.8, 1.2, 1.6, 2.1, 3.4],
+    secondarySeries: [6.5, 11.4, 15.8, 19.8, 49.0],
   },
   {
     id: "memory",
     icon: HardDrive,
     unit: "MB",
-    rustLabel: "~12 MB",
-    nodeLabel: "~140–280 MB",
-    rustBar: 9,
-    nodeBar: 88,
+    primaryLabel: "~12 MB",
+    secondaryLabel: "~140-280 MB",
+    primaryBar: 9,
+    secondaryBar: 88,
     maxY: 320,
-    rustSeries: [12, 14, 16, 19, 24],
-    nodeSeries: [140, 168, 198, 236, 280],
+    primarySeries: [12, 14, 16, 19, 24],
+    secondarySeries: [140, 168, 198, 236, 280],
   },
   {
     id: "throughput",
     icon: Activity,
     unit: "req/s",
-    rustLabel: "14.2k req/s",
-    nodeLabel: "3.7k req/s",
-    rustBar: 92,
-    nodeBar: 26,
+    primaryLabel: "14.2k req/s",
+    secondaryLabel: "3.7k req/s",
+    primaryBar: 92,
+    secondaryBar: 26,
     maxY: 16,
-    rustSeries: [2.4, 5.8, 9.4, 12.6, 14.2],
-    nodeSeries: [1.1, 2.1, 2.9, 3.4, 3.7],
+    primarySeries: [2.4, 5.8, 9.4, 12.6, 14.2],
+    secondarySeries: [1.1, 2.1, 2.9, 3.4, 3.7],
     seriesUnit: "k",
   },
   {
     id: "coldstart",
     icon: Zap,
     unit: "ms",
-    rustLabel: "< 50 ms",
-    nodeLabel: "~900–1800 ms",
-    rustBar: 6,
-    nodeBar: 84,
+    primaryLabel: "< 50 ms",
+    secondaryLabel: "~900-1800 ms",
+    primaryBar: 6,
+    secondaryBar: 84,
     maxY: 1900,
-    rustSeries: [32, 36, 40, 44, 48],
-    nodeSeries: [900, 1080, 1290, 1540, 1800],
+    primarySeries: [32, 36, 40, 44, 48],
+    secondarySeries: [900, 1080, 1290, 1540, 1800],
   },
 ];
 
-const RUST_ADVANTAGES = [
-  { id: "memory", percent: 32, color: "var(--seg-1)", stat: "~12 MB idle" },
-  { id: "speed", percent: 28, color: "var(--seg-2)", stat: "Async runtime" },
-  { id: "gc", percent: 22, color: "var(--seg-3)", stat: "0 GC pause" },
+const ENGINE_ADVANTAGES = [
+  { id: "memory", percent: 32, color: "var(--seg-1)", stat: "~12 MB" },
+  { id: "speed", percent: 28, color: "var(--seg-2)", stat: "Non-blocking" },
+  { id: "gc", percent: 22, color: "var(--seg-3)", stat: "Latency stabil" },
   { id: "binary", percent: 18, color: "var(--seg-4)", stat: "Single binary" },
 ];
 
@@ -96,12 +96,11 @@ export function BenchmarkDashboard() {
 
   const meta = METRICS.find((m) => m.id === metricId) || METRICS[0];
   const metric = { ...meta, ...copy.metrics[meta.id] };
-  const advantages = RUST_ADVANTAGES.map((seg) => ({
+  const advantages = ENGINE_ADVANTAGES.map((seg) => ({
     ...seg,
     ...copy.advantages[seg.id],
   }));
-  const activeSeg =
-    advantages.find((s) => s.id === activeSegId) || advantages[0];
+  const activeSeg = advantages.find((s) => s.id === activeSegId) || advantages[0];
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -140,8 +139,8 @@ export function BenchmarkDashboard() {
   const svgW = 480;
   const svgH = 196;
   const pad = { top: 18, right: 18, bottom: 28, left: 42 };
-  const rustGeo = buildChartGeometry(metric.rustSeries, metric.maxY, svgW, svgH, pad);
-  const nodeGeo = buildChartGeometry(metric.nodeSeries, metric.maxY, svgW, svgH, pad);
+  const primaryGeo = buildChartGeometry(metric.primarySeries, metric.maxY, svgW, svgH, pad);
+  const secondaryGeo = buildChartGeometry(metric.secondarySeries, metric.maxY, svgW, svgH, pad);
   const yTicks = [0, 0.5, 1].map((ratio) => ({
     y: pad.top + (svgH - pad.top - pad.bottom) * (1 - ratio),
     label: metric.seriesUnit
@@ -151,17 +150,18 @@ export function BenchmarkDashboard() {
 
   const radius = 70;
   const circumference = 2 * Math.PI * radius;
-  let runningOffset = 0;
+  const segmentGap = 3;
+
+  let cursor = 0;
   const donutSegments = advantages.map((seg) => {
-    const len = (seg.percent / 100) * circumference;
-    const gap = 3;
-    const visibleLen = Math.max(0, len - gap);
-    const dashOffset = -runningOffset;
-    runningOffset += len;
+    const length = (seg.percent / 100) * circumference;
+    const start = cursor;
+    cursor += length;
     return {
       ...seg,
-      visibleLen,
-      dashOffset,
+      length,
+      start,
+      visibleLength: Math.max(length - segmentGap, 0),
     };
   });
 
@@ -252,7 +252,7 @@ export function BenchmarkDashboard() {
 
           <div className="flex flex-col gap-2.5 font-mono text-[11px]">
             <div className="flex items-center gap-3">
-              <span className="w-20 shrink-0" style={{ color: "var(--text)" }}>
+              <span className="w-24 shrink-0" style={{ color: "var(--text)" }}>
                 NoctFlow
               </span>
               <div className="flex-1 h-2.5 rounded-full overflow-hidden" style={{ background: "var(--surface)" }}>
@@ -263,19 +263,19 @@ export function BenchmarkDashboard() {
                     rx="5"
                     ry="5"
                     height="10"
-                    width={inView ? metric.rustBar : 0}
+                    width={inView ? metric.primaryBar : 0}
                     fill="var(--accent)"
                     className="noct-bar-rect"
                   />
                 </svg>
               </div>
               <span className="w-28 text-right shrink-0 font-semibold" style={{ color: "var(--text)" }}>
-                {metric.rustLabel}
+                {metric.primaryLabel}
               </span>
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="w-20 shrink-0" style={{ color: "var(--text-dim)" }}>
+              <span className="w-24 shrink-0" style={{ color: "var(--text-dim)" }}>
                 Traditional runtime
               </span>
               <div className="flex-1 h-2.5 rounded-full overflow-hidden" style={{ background: "var(--surface)" }}>
@@ -286,7 +286,7 @@ export function BenchmarkDashboard() {
                     rx="5"
                     ry="5"
                     height="10"
-                    width={inView ? metric.nodeBar : 0}
+                    width={inView ? metric.secondaryBar : 0}
                     fill="var(--chart-node)"
                     className="noct-bar-rect"
                     style={{ opacity: 0.72 }}
@@ -294,7 +294,7 @@ export function BenchmarkDashboard() {
                 </svg>
               </div>
               <span className="w-28 text-right shrink-0" style={{ color: "var(--text-dim)" }}>
-                {metric.nodeLabel}
+                {metric.secondaryLabel}
               </span>
             </div>
           </div>
@@ -332,11 +332,11 @@ export function BenchmarkDashboard() {
               aria-label={copy.ariaArea.replace("{label}", metric.label)}
             >
               <defs>
-                <linearGradient id={`noctRustGrad-${chartSeed}`} x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id={`noctPrimaryGrad-${chartSeed}`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />
                   <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
                 </linearGradient>
-                <linearGradient id={`noctNodeGrad-${chartSeed}`} x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id={`noctSecondaryGrad-${chartSeed}`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="var(--chart-node)" stopOpacity="0.18" />
                   <stop offset="100%" stopColor="var(--chart-node)" stopOpacity="0.01" />
                 </linearGradient>
@@ -367,13 +367,13 @@ export function BenchmarkDashboard() {
               ))}
 
               <path
-                d={nodeGeo.areaPath}
-                fill={`url(#noctNodeGrad-${chartSeed})`}
+                d={secondaryGeo.areaPath}
+                fill={`url(#noctSecondaryGrad-${chartSeed})`}
                 className="noct-area-fill"
                 style={{ opacity: inView ? 1 : 0 }}
               />
               <path
-                d={nodeGeo.linePath}
+                d={secondaryGeo.linePath}
                 fill="none"
                 stroke="var(--chart-node)"
                 strokeWidth="2"
@@ -387,13 +387,13 @@ export function BenchmarkDashboard() {
               />
 
               <path
-                d={rustGeo.areaPath}
-                fill={`url(#noctRustGrad-${chartSeed})`}
+                d={primaryGeo.areaPath}
+                fill={`url(#noctPrimaryGrad-${chartSeed})`}
                 className="noct-area-fill"
                 style={{ opacity: inView ? 1 : 0 }}
               />
               <path
-                d={rustGeo.linePath}
+                d={primaryGeo.linePath}
                 fill="none"
                 stroke="var(--accent)"
                 strokeWidth="2.4"
@@ -405,9 +405,9 @@ export function BenchmarkDashboard() {
                 className="noct-area-line"
               />
 
-              {nodeGeo.points.map((pt, idx) => (
+              {secondaryGeo.points.map((pt, idx) => (
                 <circle
-                  key={`n-${idx}`}
+                  key={`s-${idx}`}
                   cx={pt.x}
                   cy={pt.y}
                   r="3"
@@ -418,9 +418,9 @@ export function BenchmarkDashboard() {
                 />
               ))}
 
-              {rustGeo.points.map((pt, idx) => (
+              {primaryGeo.points.map((pt, idx) => (
                 <circle
-                  key={`r-${idx}`}
+                  key={`p-${idx}`}
                   cx={pt.x}
                   cy={pt.y}
                   r="3.5"
@@ -432,7 +432,7 @@ export function BenchmarkDashboard() {
               ))}
 
               {LOAD_LABELS.map((lbl, idx) => {
-                const pt = rustGeo.points[idx];
+                const pt = primaryGeo.points[idx];
                 return (
                   <text
                     key={lbl}
@@ -500,11 +500,12 @@ export function BenchmarkDashboard() {
                     stroke={seg.color}
                     strokeWidth={isSelected ? 22 : 16}
                     strokeLinecap="butt"
-                    strokeDasharray={`${seg.visibleLen} ${circumference}`}
-                    strokeDashoffset={inView ? seg.dashOffset : circumference}
+                    strokeDasharray={`${seg.visibleLength} ${circumference - seg.visibleLength}`}
+                    strokeDashoffset={-seg.start}
                     className="noct-donut-seg cursor-pointer"
                     style={{
-                      opacity: activeSegId && !isSelected ? 0.58 : 1,
+                      opacity: inView ? (isSelected ? 1 : 0.55) : 0,
+                      transition: "opacity 420ms ease, stroke-width 200ms ease",
                     }}
                     onMouseEnter={() => setActiveSegId(seg.id)}
                     onClick={() => setActiveSegId(seg.id)}
