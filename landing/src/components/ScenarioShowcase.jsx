@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, Clock, Cpu, GitBranch, Globe, Send, Webhook } from "lucide-react";
 import { useLang } from "./LanguageProvider";
 
@@ -55,6 +55,14 @@ export function ScenarioShowcase() {
   const { t } = useLang();
   const copy = t.scenario;
   const [activeId, setActiveId] = useState("uptime");
+
+  useEffect(() => {
+    const ids = ["uptime", "telegram", "ai"];
+    const timer = setInterval(() => {
+      setActiveId((prev) => ids[(ids.indexOf(prev) + 1) % ids.length]);
+    }, 3500);
+    return () => clearInterval(timer);
+  }, []);
 
   const items = copy.items.map((item, idx) => ({
     ...item,
