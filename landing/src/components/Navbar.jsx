@@ -36,8 +36,13 @@ export function Navbar() {
           current = id;
         }
       }
-      const atBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 24;
+
+      const faqEl = document.getElementById("faq");
+      const atBottom =
+        window.innerHeight + Math.ceil(y) >= document.documentElement.scrollHeight - 80 ||
+        (faqEl && faqEl.getBoundingClientRect().bottom <= window.innerHeight + 40);
       if (atBottom) current = "faq";
+
       setActiveId(current);
     }
 
