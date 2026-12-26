@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Bell, Cpu, KeyRound, Webhook } from "lucide-react";
 import { useLang } from "./LanguageProvider";
 
@@ -140,6 +140,14 @@ export function ArchitectureStrip() {
   const steps = STEP_META.map((m) => ({ ...m, ...copy.steps[m.id] }));
 
   const [activeId, setActiveId] = useState("engine");
+
+  useEffect(() => {
+    const ids = ["trigger","engine","credentials","action"];
+    const noctAutoArch = setInterval(() => {
+      setActiveId((prev) => ids[(ids.indexOf(prev) + 1) % ids.length]);
+    }, 2500);
+    return () => clearInterval(noctAutoArch);
+  }, []);
   const current = steps.find((s) => s.id === activeId) || steps[0];
 
   return (

@@ -102,14 +102,14 @@ export function Navbar() {
           </button>
 
           <Link
-            href="/login"
+            href="https://github.com/N0CT1C-S/NoctFlow" target="_blank" rel="noopener noreferrer"
             className="noct-btn hidden sm:inline-flex items-center gap-1.5 px-4 h-9 rounded-lg text-xs font-semibold shrink-0 whitespace-nowrap"
             style={{
               background: "var(--accent)",
               color: "var(--accent-text)",
             }}
           >
-            <span>{t.nav.masuk}</span>
+            <span>GitHub</span>
             <ArrowRight size={13} />
           </Link>
 
@@ -165,7 +165,7 @@ export function Navbar() {
             );
           })}
           <Link
-            href="/login"
+            href="https://github.com/N0CT1C-S/NoctFlow" target="_blank" rel="noopener noreferrer"
             onClick={() => setMobileOpen(false)}
             className="noct-btn sm:hidden mt-1.5 inline-flex items-center justify-center gap-1.5 px-4 h-9 rounded-lg text-xs font-semibold"
             style={{
@@ -173,7 +173,7 @@ export function Navbar() {
               color: "var(--accent-text)",
             }}
           >
-            <span>{t.nav.masuk}</span>
+            <span>GitHub</span>
             <ArrowRight size={13} />
           </Link>
         </div>

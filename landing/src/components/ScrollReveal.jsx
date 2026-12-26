@@ -4,19 +4,28 @@ import { useEffect, useRef, useState } from "react";
 
 export function ScrollReveal({ children, className = "", delay = 0 }) {
   const ref = useRef(null);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
 
     if (
-      typeof window !== "undefined" &&
+      typeof window === "undefined" ||
+      !("IntersectionObserver" in window) ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       setVisible(true);
       return;
     }
+
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight && rect.bottom > 0) {
+      setVisible(true);
+      return;
+    }
+
+    setVisible(false);
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -27,7 +36,7 @@ export function ScrollReveal({ children, className = "", delay = 0 }) {
           }
         });
       },
-      { threshold: 0.12, rootMargin: "0px 0px -36px 0px" }
+      { threshold: 0.01, rootMargin: "0px 0px -10px 0px" }
     );
 
     observer.observe(el);

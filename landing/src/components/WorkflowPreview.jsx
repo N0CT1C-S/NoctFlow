@@ -160,6 +160,15 @@ export function WorkflowPreview() {
   const [running, setRunning] = useState(false);
   const [runStep, setRunStep] = useState(-1);
   const [tilt, setTilt] = useState({ x: 0, y: 0, active: false });
+
+  useEffect(() => {
+    if (running) return;
+    const ids = ["webhook","ai","condition","notify"];
+    const noctAutoWf = setInterval(() => {
+      setActiveId((prev) => ids[(ids.indexOf(prev) + 1) % ids.length]);
+    }, 2500);
+    return () => clearInterval(noctAutoWf);
+  }, [running]);
   const reduceMotionRef = useRef(false);
   const timersRef = useRef([]);
 

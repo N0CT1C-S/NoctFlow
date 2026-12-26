@@ -89,10 +89,28 @@ export function BenchmarkDashboard() {
   const { t } = useLang();
   const copy = t.bench;
   const sectionRef = useRef(null);
-  const [inView, setInView] = useState(false);
+  const [inView, setInView] = useState(true);
+  const [paused, setPaused] = useState(false);
   const [metricId, setMetricId] = useState("latency");
   const [activeSegId, setActiveSegId] = useState("memory");
   const [chartSeed, setChartSeed] = useState(0);
+
+  useEffect(() => {
+    if (paused) return;
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = setInterval(() => {
+      setMetricId((prev) => {
+        const i = METRICS.findIndex((m) => m.id === prev);
+        return METRICS[(i + 1) % METRICS.length].id;
+      });
+      setActiveSegId((prev) => {
+        const i = ENGINE_ADVANTAGES.findIndex((s) => s.id === prev);
+        return ENGINE_ADVANTAGES[(i + 1) % ENGINE_ADVANTAGES.length].id;
+      });
+      setChartSeed((s) => s + 1);
+    }, 3500);
+    return () => clearInterval(id);
+  }, [paused]);
 
   const meta = METRICS.find((m) => m.id === metricId) || METRICS[0];
   const metric = { ...meta, ...copy.metrics[meta.id] };
@@ -166,7 +184,7 @@ export function BenchmarkDashboard() {
   });
 
   return (
-    <div ref={sectionRef} className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+    <div ref={sectionRef} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
       <div
         className="lg:col-span-7 rounded-2xl border p-5 sm:p-7 flex flex-col gap-5"
         style={{

@@ -1,12 +1,38 @@
+import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { SplashLoader } from "@/components/SplashLoader";
 
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-space-grotesk",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
+
 export const metadata = {
-  title: "NoctFlow — Automasi Workflow Visual Self-Hosted",
+  title: {
+    default: "NoctFlow — Automasi Workflow Visual Self-Hosted",
+    template: "%s · NoctFlow",
+  },
   description:
-    "Platform automasi workflow visual node-based yang cepat, ringan, self-hosted, dan aman dengan penyimpanan SQLite lokal serta BYOK AI.",
+    "Platform automasi workflow visual node-based berbasis Rust yang cepat, ringan, self-hosted, dan aman.",
+  icons: { icon: "/favicon.svg" },
 };
 
 const themeScript = `(function(){try{var t=localStorage.getItem('noct-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.setAttribute('data-theme',t);var l=localStorage.getItem('noct-lang');if(l==='id'||l==='en'||l==='zh'||l==='ja'){document.documentElement.lang=l;}}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();`;
@@ -17,19 +43,9 @@ export default function RootLayout({ children }) {
       lang="id"
       data-theme="dark"
       suppressHydrationWarning
-      style={{
-        "--font-space-grotesk": "'Space Grotesk'",
-        "--font-inter": "'Inter'",
-        "--font-jetbrains-mono": "'JetBrains Mono'",
-      }}
+      className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
-          rel="stylesheet"
-        />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>

@@ -20,7 +20,6 @@ import {
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { WorkflowPreview } from "@/components/WorkflowPreview";
-import { ArchitectureStrip } from "@/components/ArchitectureStrip";
 import { ScenarioShowcase } from "@/components/ScenarioShowcase";
 import { BenchmarkDashboard } from "@/components/BenchmarkDashboard";
 import { FaqAccordion } from "@/components/FaqAccordion";
@@ -120,8 +119,7 @@ export default function HomePage() {
 
         <section className="max-w-6xl mx-auto px-5 sm:px-8 pt-16">
           <ScrollReveal>
-            <ArchitectureStrip />
-          </ScrollReveal>
+            </ScrollReveal>
         </section>
 
         <section id="fitur" className="max-w-6xl mx-auto px-5 sm:px-8 pt-20">

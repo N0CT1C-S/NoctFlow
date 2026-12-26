@@ -1,12 +1,20 @@
 "use client";
 
-export function NoctLogo({ className = "", showWordmark = true, size = 24 }) {
+const SIZE_MAP = {
+  sm: 18,
+  md: 22,
+  lg: 32,
+};
+
+export function NoctLogo({ className = "", showWordmark = true, size = "md" }) {
+  const px = typeof size === "number" ? size : SIZE_MAP[size] || 22;
+
   return (
     <span
       className={`inline-flex select-none items-center font-bold leading-none tracking-[-0.04em] ${className}`}
       style={{
-        fontSize: `${size}px`,
-        color: "var(--fg, currentColor)",
+        fontSize: `${px}px`,
+        color: "var(--text, currentColor)",
       }}
       aria-label="NoctFlow"
     >

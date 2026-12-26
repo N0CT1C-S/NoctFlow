@@ -19,7 +19,7 @@ const contentSecurityPolicy = [
   "img-src 'self' data:",
   "media-src 'self'",
   "object-src 'none'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
   "worker-src 'self'",
   "base-uri 'self'",
