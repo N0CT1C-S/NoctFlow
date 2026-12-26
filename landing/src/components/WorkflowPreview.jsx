@@ -10,43 +10,151 @@ import {
   AlertTriangle,
   CheckCircle2,
 } from "lucide-react";
+import { useLang } from "./LanguageProvider";
 
-const NODES = [
-  {
-    id: "webhook",
-    label: "Webhook Masuk",
-    sub: "/api/hooks/order",
-    icon: Webhook,
-    detail: "Menerima payload JSON eksternal dengan rate limit per path dan verifikasi workflow aktif.",
-    sample: '{ "event": "server.down", "host": "prod-01" }',
-  },
-  {
-    id: "ai",
-    label: "AI Agent (BYOK)",
-    sub: "gpt-4o-mini",
-    icon: Cpu,
-    detail: "Meringkas payload dengan API key terenkripsi melalui placeholder {{ $env.OPENAI_KEY }}.",
-    sample: '{ "content": "CPU 98% pada prod-01", "model": "gpt-4o-mini" }',
-  },
-  {
-    id: "condition",
-    label: "Filter Kondisi",
-    sub: "contains 'CPU'",
-    icon: GitBranch,
-    detail: "Mengarahkan alur ke cabang true / false atau fallback handle error saat retry habis.",
-    sample: '{ "branch": "true", "matched": true }',
-  },
-  {
-    id: "notify",
-    label: "Notify Discord",
-    sub: "discord webhook",
-    icon: Bell,
-    detail: "Mengirim alert ter-redaksi tanpa pernah membocorkan nilai secret ke live logs.",
-    sample: '{ "ok": true, "provider": "discord", "status": 204 }',
-  },
+const NODE_META = [
+  { id: "webhook", sub: "/api/hooks/uptime", icon: Webhook },
+  { id: "ai", sub: "gpt-4o-mini", icon: Cpu },
+  { id: "condition", sub: "contains 'CPU'", icon: GitBranch },
+  { id: "notify", sub: "discord webhook", icon: Bell },
 ];
 
+const WP_TEXT = {
+  id: {
+    ready: "ready",
+    errBranch: "error branch",
+    step: "step",
+    simOk: "Simulasi: OK",
+    simErr: "Simulasi: Error",
+    running: "Berjalan...",
+    run: "Jalankan",
+    errSample: '{ "error": "HTTP 503", "route": "error" }',
+    nodes: {
+      webhook: {
+        label: "Webhook Masuk",
+        detail: "Menerima payload JSON eksternal dengan rate limit per path dan verifikasi workflow aktif.",
+        sample: '{ "event": "cpu.spike", "host": "prod-01", "cpu": 98 }',
+      },
+      ai: {
+        label: "AI Agent (BYOK)",
+        detail: "Meringkas payload dengan API key terenkripsi melalui placeholder {{ $env.OPENAI_KEY }}.",
+        sample: '{ "content": "CPU 98% pada prod-01", "model": "gpt-4o-mini" }',
+      },
+      condition: {
+        label: "Filter Kondisi",
+        detail: "Mengarahkan alur ke cabang true / false atau fallback handle error saat retry habis.",
+        sample: '{ "branch": "true", "matched": true }',
+      },
+      notify: {
+        label: "Notify Discord",
+        detail: "Mengirim alert ter-redaksi tanpa pernah membocorkan nilai secret ke live logs.",
+        sample: '{ "ok": true, "provider": "discord", "status": 204 }',
+      },
+    },
+  },
+  en: {
+    ready: "ready",
+    errBranch: "error branch",
+    step: "step",
+    simOk: "Simulate: OK",
+    simErr: "Simulate: Error",
+    running: "Running...",
+    run: "Run",
+    errSample: '{ "error": "HTTP 503", "route": "error" }',
+    nodes: {
+      webhook: {
+        label: "Incoming Webhook",
+        detail: "Receives external JSON payloads with per-path rate limits and active workflow checks.",
+        sample: '{ "event": "cpu.spike", "host": "prod-01", "cpu": 98 }',
+      },
+      ai: {
+        label: "AI Agent (BYOK)",
+        detail: "Summarizes the payload using an encrypted API key via {{ $env.OPENAI_KEY }}.",
+        sample: '{ "content": "CPU 98% on prod-01", "model": "gpt-4o-mini" }',
+      },
+      condition: {
+        label: "Condition Filter",
+        detail: "Routes execution to true / false branches or the fallback error handle after retries.",
+        sample: '{ "branch": "true", "matched": true }',
+      },
+      notify: {
+        label: "Notify Discord",
+        detail: "Sends redacted alerts without ever leaking secret values into live logs.",
+        sample: '{ "ok": true, "provider": "discord", "status": 204 }',
+      },
+    },
+  },
+  zh: {
+    ready: "就绪",
+    errBranch: "错误分支",
+    step: "步骤",
+    simOk: "模拟: 正常",
+    simErr: "模拟: 错误",
+    running: "运行中...",
+    run: "运行",
+    errSample: '{ "error": "HTTP 503", "route": "error" }',
+    nodes: {
+      webhook: {
+        label: "Webhook 入口",
+        detail: "接收外部 JSON 负载，并按路径执行速率限制与工作流状态校验。",
+        sample: '{ "event": "cpu.spike", "host": "prod-01", "cpu": 98 }',
+      },
+      ai: {
+        label: "AI 代理 (BYOK)",
+        detail: "通过 {{ $env.OPENAI_KEY }} 加密密钥对负载进行摘要分析。",
+        sample: '{ "content": "prod-01 CPU 达到 98%", "model": "gpt-4o-mini" }',
+      },
+      condition: {
+        label: "条件过滤",
+        detail: "将流程路由到 true / false 分支，或在重试耗尽时进入错误分支。",
+        sample: '{ "branch": "true", "matched": true }',
+      },
+      notify: {
+        label: "Discord 通知",
+        detail: "发送已脱敏的告警消息，绝不将密钥写入实时日志。",
+        sample: '{ "ok": true, "provider": "discord", "status": 204 }',
+      },
+    },
+  },
+  ja: {
+    ready: "待機中",
+    errBranch: "エラー分岐",
+    step: "ステップ",
+    simOk: "検証: 正常",
+    simErr: "検証: エラー",
+    running: "実行中...",
+    run: "実行",
+    errSample: '{ "error": "HTTP 503", "route": "error" }',
+    nodes: {
+      webhook: {
+        label: "Webhook 受信",
+        detail: "パスごとのレート制限と有効状態の検証付きで外部 JSON を受信します。",
+        sample: '{ "event": "cpu.spike", "host": "prod-01", "cpu": 98 }',
+      },
+      ai: {
+        label: "AI エージェント (BYOK)",
+        detail: "{{ $env.OPENAI_KEY }} の暗号化キーで受信データを要約します。",
+        sample: '{ "content": "prod-01 で CPU 98%", "model": "gpt-4o-mini" }',
+      },
+      condition: {
+        label: "条件フィルタ",
+        detail: "true / false 分岐またはリトライ後のエラー分岐へフローを振り分けます。",
+        sample: '{ "branch": "true", "matched": true }',
+      },
+      notify: {
+        label: "Discord 通知",
+        detail: "シークレットをログへ漏らさず、マスキング済みの通知を送信します。",
+        sample: '{ "ok": true, "provider": "discord", "status": 204 }',
+      },
+    },
+  },
+};
+
 export function WorkflowPreview() {
+  const { lang } = useLang();
+  const copy = WP_TEXT[lang] || WP_TEXT.id;
+  const nodes = NODE_META.map((m) => ({ ...m, ...copy.nodes[m.id] }));
+
   const [activeId, setActiveId] = useState("ai");
   const [mode, setMode] = useState("ok");
   const [running, setRunning] = useState(false);
@@ -55,7 +163,7 @@ export function WorkflowPreview() {
   const reduceMotionRef = useRef(false);
   const timersRef = useRef([]);
 
-  const selected = NODES.find((n) => n.id === activeId) || NODES[0];
+  const selected = nodes.find((n) => n.id === activeId) || nodes[0];
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -73,7 +181,7 @@ export function WorkflowPreview() {
     timersRef.current = [];
     setRunning(true);
     setRunStep(0);
-    setActiveId(NODES[0].id);
+    setActiveId(nodes[0].id);
 
     const stepDelay = 340;
     const stopIndex = mode === "error" ? 2 : 3;
@@ -81,7 +189,7 @@ export function WorkflowPreview() {
     for (let i = 1; i <= stopIndex; i += 1) {
       const id = setTimeout(() => {
         setRunStep(i);
-        setActiveId(NODES[i].id);
+        setActiveId(nodes[i].id);
       }, stepDelay * i);
       timersRef.current.push(id);
     }
@@ -150,10 +258,10 @@ export function WorkflowPreview() {
               }}
             >
               {running
-                ? `step ${Math.max(runStep + 1, 1)}/4`
+                ? `${copy.step} ${Math.max(runStep + 1, 1)}/4`
                 : mode === "error"
-                  ? "error branch"
-                  : "ready"}
+                  ? copy.errBranch
+                  : copy.ready}
             </span>
           </div>
 
@@ -168,7 +276,7 @@ export function WorkflowPreview() {
                 color: "var(--text-muted)",
               }}
             >
-              {mode === "ok" ? "Simulasi: OK" : "Simulasi: Error"}
+              {mode === "ok" ? copy.simOk : copy.simErr}
             </button>
             <button
               type="button"
@@ -181,14 +289,14 @@ export function WorkflowPreview() {
               }}
             >
               <Play size={11} />
-              <span>{running ? "Berjalan..." : "Jalankan"}</span>
+              <span>{running ? copy.running : copy.run}</span>
             </button>
           </div>
         </div>
 
         <div className="p-5 sm:p-6">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-stretch relative">
-            {NODES.map((node, idx) => {
+            {nodes.map((node, idx) => {
               const Icon = node.icon;
               const isSelected = node.id === activeId;
               const isErrorNode = mode === "error" && node.id === "condition";
@@ -267,7 +375,7 @@ export function WorkflowPreview() {
                       </div>
                     </div>
                   </button>
-                  {idx < NODES.length - 1 && (
+                  {idx < nodes.length - 1 && (
                     <svg
                       className="hidden sm:block absolute -right-3 top-1/2 -translate-y-1/2 w-3 h-4 pointer-events-none z-10 overflow-visible"
                       viewBox="0 0 12 16"
@@ -300,7 +408,7 @@ export function WorkflowPreview() {
           </div>
 
           <div
-            key={`${selected.id}-${mode}`}
+            key={`${selected.id}-${mode}-${lang}`}
             className="noct-panel-swap mt-4 rounded-xl border p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-start"
             style={{
               background: "var(--surface-alt)",
@@ -329,7 +437,7 @@ export function WorkflowPreview() {
               }}
             >
               {mode === "error" && selected.id === "condition"
-                ? '{ "error": "HTTP 503", "route": "error" }'
+                ? copy.errSample
                 : selected.sample}
             </pre>
           </div>
