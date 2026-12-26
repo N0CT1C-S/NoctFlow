@@ -36,6 +36,8 @@ export function Navbar() {
           current = id;
         }
       }
+      const atBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 24;
+      if (atBottom) current = "faq";
       setActiveId(current);
     }
 
