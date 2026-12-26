@@ -545,3 +545,29 @@ pre {
     animation: none !important;
   }
 }
+
+@keyframes noct-draw-line {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.noct-line-draw {
+  animation: noct-draw-line 750ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.noct-area-fade {
+  animation: noct-fade-in 550ms ease forwards;
+}
+
+@keyframes noct-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

@@ -399,15 +399,17 @@ export function BenchmarkDashboard() {
                 strokeLinejoin="round"
                 pathLength="100"
                 strokeDasharray="100"
+                key={`l-${metricId}-${chartSeed}`}
                 strokeDashoffset={inView ? 0 : 100}
-                className="noct-area-line"
+                className={inView ? "noct-area-line noct-line-draw" : "noct-area-line"}
                 style={{ opacity: inView ? 0.85 : 0 }}
               />
 
               <path
                 d={primaryGeo.areaPath}
+                key={`f-${metricId}-${chartSeed}`}
                 fill={`url(#noctPrimaryGrad-${chartSeed})`}
-                className="noct-area-fill"
+                className={inView ? "noct-area-fill noct-area-fade" : "noct-area-fill"}
                 style={{ opacity: inView ? 1 : 0 }}
               />
               <path
@@ -419,8 +421,9 @@ export function BenchmarkDashboard() {
                 strokeLinejoin="round"
                 pathLength="100"
                 strokeDasharray="100"
+                key={`l-${metricId}-${chartSeed}`}
                 strokeDashoffset={inView ? 0 : 100}
-                className="noct-area-line"
+                className={inView ? "noct-area-line noct-line-draw" : "noct-area-line"}
               />
 
               {secondaryGeo.points.map((pt, idx) => (
