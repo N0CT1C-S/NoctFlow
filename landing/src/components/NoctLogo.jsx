@@ -1,63 +1,54 @@
-export function NoctLogo({ size = "sm", showText = true, animated = false }) {
-  const boxClass =
-    size === "lg"
-      ? "w-10 h-10 rounded-xl"
-      : size === "md"
-        ? "w-8 h-8 rounded-lg"
-        : "w-7 h-7 rounded-lg";
-  const iconSize = size === "lg" ? 21 : size === "md" ? 17 : 15;
-  const textClass =
-    size === "lg" ? "text-lg" : size === "md" ? "text-base" : "text-sm";
+"use client";
 
+export function NoctLogo({ className = "", showWordmark = true, size = 24 }) {
   return (
     <span
-      className="inline-flex items-center gap-2.5 select-none"
-      style={{ color: "var(--text)" }}
+      className={`inline-flex select-none items-center font-bold leading-none tracking-[-0.04em] ${className}`}
+      style={{
+        fontSize: `${size}px`,
+        color: "var(--fg, currentColor)",
+      }}
+      aria-label="NoctFlow"
     >
-      <span
-        className={`${boxClass} flex items-center justify-center border shrink-0`}
-        style={{
-          background: "var(--surface-alt)",
-          borderColor: "var(--border-strong)",
-          color: "var(--text)",
-        }}
-      >
-        <svg
-          width={iconSize}
-          height={iconSize}
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M5 17V7l7 10V7"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={animated ? "noct-stroke-draw" : ""}
+      {showWordmark ? (
+        <>
+          <span>Noc</span>
+          <span className="relative inline-block">
+            t
+            <span
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                left: "-1px",
+                right: "-1px",
+                top: "31%",
+                height: "0.13em",
+                borderRadius: "1px",
+                backgroundColor: "#D95F2B",
+              }}
+            />
+          </span>
+          <span>Flow</span>
+        </>
+      ) : (
+        <span className="relative inline-block font-extrabold">
+          N
+          <span
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              right: "-2px",
+              bottom: "0.14em",
+              width: "0.22em",
+              height: "0.22em",
+              borderRadius: "1px",
+              backgroundColor: "#D95F2B",
+            }}
           />
-          <circle
-            cx="18.5"
-            cy="7.5"
-            r="2.2"
-            fill={animated ? "var(--accent)" : "currentColor"}
-            className={animated ? "noct-node-pulse" : ""}
-          />
-          <path
-            d="M18.5 10v7"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            className={animated ? "noct-stem-draw" : ""}
-          />
-        </svg>
-      </span>
-      {showText && (
-        <span className={`font-display font-semibold ${textClass} tracking-tight`}>
-          NoctFlow
         </span>
       )}
     </span>
   );
 }
+
+export default NoctLogo;
