@@ -2462,14 +2462,12 @@
             onnodeclick={({ node }) => (selectedId = node.id)}
             onpaneclick={() => (selectedId = null)}
           >
-            {#if showGrid}
-              <Background
-                variant="lines"
-                gap={32}
-                size={1}
-                patternColor={isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(15, 23, 42, 0.08)"}
-              />
-            {/if}
+            <Background
+              variant="lines"
+              gap={32}
+              lineWidth={1}
+              patternColor={isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(15, 23, 42, 0.12)"}
+            />
             <Controls />
             {#if showMiniMap}
               <MiniMap
