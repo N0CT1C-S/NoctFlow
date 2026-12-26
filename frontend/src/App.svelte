@@ -2195,7 +2195,7 @@
           </div>
           <span style="color: var(--border-strong);">/</span>
           <input
-            bind:value={workflowName}
+            data-tour="name" bind:value={workflowName}
             class="rounded-lg px-2.5 py-1.5 text-xs border outline-none w-36 sm:w-48"
             style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
           />
@@ -2252,13 +2252,14 @@
             style="background: var(--surface); border-color: var(--border-strong); color: var(--text);"
             title="Buat workflow dari instruksi AI"
           >
-            <Cpu size={13} /> <span>AI Build</span>
+            <span data-tour="ai-build" class="inline-flex items-center gap-1.5"><Cpu size={13} /> <span>AI Build</span></span>
           </button>
           <button
             type="button"
             onclick={triggerImportJson}
             class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg border cursor-pointer font-medium"
             style="background: var(--surface); border-color: var(--border); color: var(--text);"
+            data-tour="import"
             title="Import JSON workflow"
           >
             <Upload size={13} /> <span>Import</span>
@@ -2329,7 +2330,7 @@
         style="background: var(--surface); border-color: var(--border);"
       >
         <div class="flex flex-col gap-1">
-          {#each [{ id: "dashboard", label: "Dashboard", icon: LayoutGrid }, { id: "editor", label: "Editor", icon: Workflow }, { id: "workflows", label: "Workflows", icon: ShieldCheck }, { id: "templates", label: "Templates", icon: Layers }, { id: "executions", label: "Executions", icon: History }, { id: "credentials", label: "Credentials", icon: KeyRound }, { id: "settings", label: "Settings", icon: Settings }] as item}
+          <div data-tour="nav" class="flex flex-col gap-0.5">{#each [{ id: "dashboard", label: "Dashboard", icon: LayoutGrid }, { id: "editor", label: "Editor", icon: Workflow }, { id: "workflows", label: "Workflows", icon: ShieldCheck }, { id: "templates", label: "Templates", icon: Layers }, { id: "executions", label: "Executions", icon: History }, { id: "credentials", label: "Credentials", icon: KeyRound }, { id: "settings", label: "Settings", icon: Settings }] as item}
             {@const Icon = item.icon}
             <button
               onclick={() => (nav = item.id)}
@@ -2493,12 +2494,13 @@
         >
           <div>
             <div
+              data-tour="config"
               class="text-[10px] font-semibold uppercase tracking-widest mb-2"
               style="color: var(--text-dim);"
             >
               Konfigurasi
             </div>
-            <div data-tour="config"></div>
+            
             {#if selectedNode}
               {#key selectedNode.id}
                 <div class="noct-inspector-in flex flex-col gap-2.5 text-xs">

@@ -9,9 +9,15 @@
       pos: "bottom"
     },
     {
+      selector: '[data-tour="name"]',
+      title: "Nama Workflow",
+      desc: "Klik untuk mengganti nama workflow agar mudah dicari saat sudah banyak.",
+      pos: "bottom"
+    },
+    {
       selector: '[data-tour="nodes"]',
       title: "Daftar Node",
-      desc: "Pilih atau tarik node seperti Trigger, HTTP Request, Shell, dan Condition ke dalam kanvas.",
+      desc: "Cari dan tarik node seperti Trigger, HTTP Request, Shell, atau Condition ke kanvas.",
       pos: "right"
     },
     {
@@ -21,9 +27,21 @@
       pos: "center"
     },
     {
+      selector: '[data-tour="ai-build"]',
+      title: "AI Build",
+      desc: "Ceritakan alur yang kamu mau, biar AI langsung menyusun node dan koneksinya otomatis.",
+      pos: "bottom"
+    },
+    {
+      selector: '[data-tour="import"]',
+      title: "Import Workflow",
+      desc: "Masukkan file JSON workflow yang sudah ada tanpa perlu merangkai dari nol.",
+      pos: "bottom"
+    },
+    {
       selector: '[data-tour="run"]',
       title: "Simpan & Jalankan",
-      desc: "Pakai Simpan untuk mengamankan perubahan dan Run untuk langsung mengetes alur.",
+      desc: "Klik Simpan untuk mengamankan perubahan dan Run untuk langsung mengetes alur.",
       pos: "bottom"
     },
     {
@@ -31,6 +49,12 @@
       title: "Konfigurasi & Log",
       desc: "Klik node mana saja untuk mengatur parameter, tes 1 node, dan lihat hasil eksekusi.",
       pos: "left"
+    },
+    {
+      selector: '[data-tour="nav"]',
+      title: "Menu Navigasi",
+      desc: "Pindah ke Dashboard, Workflows, Templates, Executions, Credentials, atau Settings dari sini.",
+      pos: "right"
     }
   ];
 
