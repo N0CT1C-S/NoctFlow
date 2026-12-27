@@ -1,0 +1,17 @@
+backend/target/
+backend/noctflow.db
+frontend/node_modules/
+frontend/dist/
+landing/node_modules/
+landing/.next/
+.env
+.env.*
+backend/.env
+frontend/.env
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.key
+*.pem
