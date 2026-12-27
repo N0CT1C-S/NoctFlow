@@ -140,7 +140,7 @@
     cursor: pointer;
   }
   .git-btn.primary {
-    background: var(--accent, #ea580c);
+    background: #D95F2B;
     border-color: transparent;
     color: #fff;
   }
@@ -176,7 +176,7 @@
     border-top: 1px solid var(--border, #23262d);
   }
   .git-prefix {
-    color: var(--accent, #ea580c);
+    color: #D95F2B;
     font-size: 12px;
   }
   .git-cmd {
