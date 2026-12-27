@@ -1,42 +1,37 @@
 <script>
-  let { size = 'sm', showText = true, animated = false } = $props();
+  let { size = "sm", showText = true, animated = false } = $props();
 
-  let boxClass = $derived(size === 'lg' ? 'w-10 h-10 rounded-xl' : size === 'md' ? 'w-8 h-8 rounded-lg' : 'w-7 h-7 rounded-lg');
-  let iconSize = $derived(size === 'lg' ? 21 : size === 'md' ? 17 : 15);
-  let textClass = $derived(size === 'lg' ? 'text-lg' : size === 'md' ? 'text-base' : 'text-sm');
+  const SIZE_MAP = {
+    sm: 18,
+    md: 22,
+    lg: 32,
+  };
+
+  let px = $derived(typeof size === "number" ? size : SIZE_MAP[size] || 22);
 </script>
 
-<span class="inline-flex items-center gap-2.5 select-none" style="color: var(--text);">
-  <span
-    class="{boxClass} flex items-center justify-center border shrink-0 {animated ? 'noct-logo-box-anim' : ''}"
-    style="background: var(--surface-alt); border-color: var(--border-strong); color: var(--text);"
-  >
-    <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M5 17V7l7 10V7"
-        stroke="currentColor"
-        stroke-width="2.4"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        class={animated ? 'noct-stroke-draw' : ''}
-      />
-      <circle
-        cx="18.5"
-        cy="7.5"
-        r="2.2"
-        fill={animated ? 'var(--accent)' : 'currentColor'}
-        class={animated ? 'noct-node-pulse' : ''}
-      />
-      <path
-        d="M18.5 10v7"
-        stroke="currentColor"
-        stroke-width="2.2"
-        stroke-linecap="round"
-        class={animated ? 'noct-stem-draw' : ''}
-      />
-    </svg>
-  </span>
+<span
+  class="inline-flex select-none items-center font-bold leading-none tracking-[-0.04em] {animated ? 'noct-logo-box-anim' : ''}"
+  style="font-size: {px}px; color: var(--text, currentColor);"
+  aria-label="NoctFlow"
+>
   {#if showText}
-    <span class="font-semibold {textClass} tracking-tight">NoctFlow</span>
+    <span>Noc</span>
+    <span class="relative inline-block">
+      t
+      <span
+        aria-hidden="true"
+        style="position: absolute; left: -1px; right: -1px; top: 31%; height: 0.13em; border-radius: 1px; background-color: #D95F2B;"
+      ></span>
+    </span>
+    <span>Flow</span>
+  {:else}
+    <span class="relative inline-block font-extrabold">
+      N
+      <span
+        aria-hidden="true"
+        style="position: absolute; right: -2px; bottom: 0.14em; width: 0.22em; height: 0.22em; border-radius: 1px; background-color: #D95F2B;"
+      ></span>
+    </span>
   {/if}
 </span>
