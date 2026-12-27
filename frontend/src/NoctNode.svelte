@@ -93,42 +93,36 @@
       <Bell size={15} class="text-[#6366f1]" />
     {:else if data.nodeType === 'ai_agent'}
       {@const m = (data.model || "").toLowerCase()}
-      {#if m.includes("gpt") || m.includes("openai") || m.startsWith("o1") || m.startsWith("o3") || m.startsWith("o4")}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.493zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.896zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z"/>
-        </svg>
+      {#if m.includes("gpt") || m.includes("openai") || m.includes("chatgpt") || m.startsWith("o1") || m.startsWith("o3") || m.startsWith("o4")}
+        <img src="/svg/ChatGPT-Logo.svg" alt="OpenAI" class="w-4 h-4 object-contain" />
       {:else if m.includes("claude") || m.includes("anthropic")}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="#d97757">
-          <path d="M12 2l1.6 5.5L18.5 4l-3.1 4.9L21 9.5l-5.3 2.1L20 15.8l-5.6-.9.8 5.6-3.2-4.6L8.8 20.5l.8-5.6-5.6.9 4.3-4.2L3 9.5l5.6-.6L5.5 4l4.9 3.5L12 2z"/>
-        </svg>
+        <img src="/svg/Claude_AI_symbol.svg" alt="Claude" class="w-4 h-4 object-contain" />
       {:else if m.includes("gemini") || m.includes("gemma")}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="#4285f4">
-          <path d="M12 2c0 5.523 4.477 10 10 10-5.523 0-10 4.477-10 10 0-5.523-4.477-10-10-10 5.523 0 10-4.477 10-10z"/>
-        </svg>
+        <img src="/svg/Google_Gemini_icon_2025.svg" alt="Gemini" class="w-4 h-4 object-contain" />
       {:else if m.includes("deepseek")}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="#4d6bfe">
-          <path d="M21.5 8.5c-1.8 0-3.2 1-4.1 2.2-.9-1.9-2.8-3.2-5.1-3.2-2.6 0-4.8 1.6-5.7 3.9-.3-.1-.7-.2-1.1-.2-1.9 0-3.5 1.6-3.5 3.5s1.6 3.5 3.5 3.5h12.8c2.9 0 5.2-2.3 5.2-5.2 0-2.5-1-4.5-2-4.5z"/>
-        </svg>
-      {:else if m.includes("llama") || m.includes("meta")}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="#0668e1">
-          <path d="M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z"/>
-        </svg>
-      {:else if m.includes("mistral")}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="#fa520f">
-          <path d="M2 4h4v4H2V4zm16 0h4v4h-4V4zM2 8h8v4H2V8zm12 0h8v4h-8V8zM2 12h20v4H2v-4zm0 4h4v4H2v-4zm8 0h4v4h-4v-4zm8 0h4v4h-4v-4z"/>
-        </svg>
+        <img src="/svg/DeepSeek-icon.svg" alt="DeepSeek" class="w-4 h-4 object-contain" />
       {:else if m.includes("qwen")}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="#615ced">
-          <path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.5L18.5 8 12 11.5 5.5 8 12 4.5zm-7 5.2l6 3.3v6.5l-6-3.3V9.7zm14 0v6.5l-6 3.3v-6.5l6-3.3z"/>
-        </svg>
-      {:else if m.includes("grok") || m.includes("xai")}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 2.2c4.3 0 7.8 3.5 7.8 7.8 0 1.7-.55 3.28-1.48 4.56L7.44 5.68A7.75 7.75 0 0 1 12 4.2zm0 15.6c-4.3 0-7.8-3.5-7.8-7.8 0-1.7.55-3.28 1.48-4.56l10.88 10.88A7.75 7.75 0 0 1 12 19.8z"/>
-        </svg>
+        <img src="/svg/Qwen_logo.svg" alt="Qwen" class="w-4 h-4 object-contain" />
+      {:else if m.includes("llama") || m.includes("meta")}
+        <img src="/svg/llma.svg" alt="Llama" class="w-4 h-4 object-contain" />
+      {:else if m.includes("mistral")}
+        <img src="/svg/Mistral_AI_logo_(2025–).svg" alt="Mistral" class="w-4 h-4 object-contain" />
       {:else if m.includes("groq")}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="#f55036">
-          <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 14.5h-2a4.5 4.5 0 1 1 4.5-4.5v4.5h-2.5z"/>
-        </svg>
+        <img src="/svg/Groq_logo.svg" alt="Groq" class="w-4 h-4 object-contain" />
+      {:else if m.includes("glm") || m.includes("chatglm") || m.includes("zhipu")}
+        <img src="/svg/GLM.svg" alt="GLM" class="w-4 h-4 object-contain" />
+      {:else if m.includes("kimi") || m.includes("moonshot")}
+        <img src="/svg/kimi-color.svg" alt="Kimi" class="w-4 h-4 object-contain" />
+      {:else if m.includes("doubao")}
+        <img src="/svg/doubao-color.svg" alt="Doubao" class="w-4 h-4 object-contain" />
+      {:else if m.includes("hunyuan")}
+        <img src="/svg/hunyuan-color.svg" alt="Hunyuan" class="w-4 h-4 object-contain" />
+      {:else if m.includes("minimax")}
+        <img src="/svg/minimax-color.svg" alt="MiniMax" class="w-4 h-4 object-contain" />
+      {:else if m.includes("longcat")}
+        <img src="/svg/longcat-color.svg" alt="LongCat" class="w-4 h-4 object-contain" />
+      {:else if m.includes("mimo") || m.includes("xiaomi")}
+        <img src="/svg/xiaomimimo.svg" alt="Xiaomi MiMo" class="w-4 h-4 object-contain" />
       {:else}
         <Cpu size={15} class="text-[#64748b]" />
       {/if}
