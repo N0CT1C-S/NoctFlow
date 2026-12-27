@@ -424,7 +424,7 @@
   let wfInterval = $state(0);
   let workflowName = $state("Workflow Baru");
   let savedId = $state(null);
-  let statusText = $state("Siap");
+  let statusText = $state(tx("ready"));
   let statusKind = $state("idle");
   let logs = $state([]);
   let selectedId = $state(null);
@@ -502,7 +502,7 @@
     {
       type: "trigger",
       label: "Trigger",
-      desc: "Webhook masuk",
+      desc: tx("descTrigger"),
       color: "#f59e0b",
       icon: Zap,
     },
@@ -537,28 +537,28 @@
     {
       type: "shell",
       label: "Shell",
-      desc: "Eksekusi perintah (30s)",
+      desc: tx("descShell"),
       color: "#22c55e",
       icon: Terminal,
     },
     {
       type: "condition",
       label: "Condition",
-      desc: "Cabang If / Else",
+      desc: tx("descCondition"),
       color: "#a855f7",
       icon: GitBranch,
     },
     {
       type: "wait",
       label: "Wait",
-      desc: "Tunda eksekusi (detik)",
+      desc: tx("descWait"),
       color: "#f97316",
       icon: Clock,
     },
     {
       type: "set",
       label: "Set",
-      desc: "Ubah / tambah JSON",
+      desc: tx("descSet"),
       color: "#14b8a6",
       icon: Braces,
     },
@@ -951,7 +951,7 @@
     workflowName = `Workflow Baru ${workflows.length + 1}`;
     logs = [];
     selectedId = null;
-    statusText = "Siap";
+    statusText = tx("ready");
     statusKind = "idle";
     nodes = [
       {
@@ -2332,7 +2332,7 @@
         style="background: var(--surface); border-color: var(--border);"
       >
         <div class="flex flex-col gap-1">
-          <div data-tour="nav" class="flex flex-col gap-0.5">{#each [{ id: "dashboard", label: "Dashboard", icon: LayoutGrid }, { id: "editor", label: "Editor", icon: Workflow }, { id: "workflows", label: "Workflows", icon: ShieldCheck }, { id: "templates", label: "Templates", icon: Layers }, { id: "executions", label: "Executions", icon: History }, { id: "credentials", label: "Credentials", icon: KeyRound }, { id: "settings", label: "Settings", icon: Settings }] as item}
+          <div data-tour="nav" class="flex flex-col gap-0.5">{#each [{ id: "dashboard", label: tx("navDashboard"), icon: LayoutGrid }, { id: "editor", label: tx("navEditor"), icon: Workflow }, { id: "workflows", label: tx("navWorkflows"), icon: ShieldCheck }, { id: "templates", label: tx("navTemplates"), icon: Layers }, { id: "executions", label: tx("navExecutions"), icon: History }, { id: "credentials", label: tx("navCredentials"), icon: KeyRound }, { id: "settings", label: tx("navSettings"), icon: Settings }] as item}
             {@const Icon = item.icon}
             <button
               onclick={() => (nav = item.id)}
@@ -3092,7 +3092,7 @@
         >
           <div class="flex items-center justify-between">
             <div>
-              <h2 class="text-lg font-semibold">Dashboard</h2>
+              <h2 class="text-lg font-semibold">{tx("navDashboard")}</h2>
               <p class="text-xs" style="color: var(--text-muted);">
                 Ringkasan real-time dari database SQLite kamu.
               </p>
@@ -3124,7 +3124,7 @@
           class="noct-view-in flex-1 p-6 overflow-y-auto flex flex-col gap-4"
         >
           <div class="flex items-center justify-between gap-3">
-            <h2 class="text-lg font-semibold">Workflows</h2>
+            <h2 class="text-lg font-semibold">{tx("navWorkflows")}</h2>
             <input
               bind:value={wfSearch}
               placeholder={tx("searchWorkflow")}
@@ -3249,7 +3249,7 @@
           class="noct-view-in flex-1 p-6 overflow-y-auto flex flex-col gap-5 max-w-2xl"
         >
           <div>
-            <h2 class="text-lg font-semibold">Credentials</h2>
+            <h2 class="text-lg font-semibold">{tx("navCredentials")}</h2>
             <p class="text-xs mt-1" style="color: var(--text-muted);">
               Gunakan <code
                 class="px-1 py-0.5 rounded border"
