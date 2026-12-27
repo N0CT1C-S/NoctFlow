@@ -1,12 +1,11 @@
 <script>
-  export let open = false;
-  export let apiBase = "";
-  let cmd = "";
-  let commitMsg = "";
-  let busy = false;
-  let logs = [
+  let { open = $bindable(false), apiBase = "" } = $props();
+  let cmd = $state("");
+  let commitMsg = $state("");
+  let busy = $state(false);
+  let logs = $state([
     { type: "sys", text: "Git terminal siap. Hubungkan repo lalu commit & push." }
-  ];
+  ]);
 
   async function runCmd(command) {
     const clean = command.trim();
@@ -38,6 +37,11 @@
     commitMsg = "";
     await runCmd(`git add . && git commit -m "${msg}" && git push`);
   }
+
+  function onSubmit(e) {
+    e.preventDefault();
+    runCmd(cmd);
+  }
 </script>
 
 {#if open}
@@ -49,18 +53,18 @@
           class="git-input"
           placeholder="pesan commit..."
           bind:value={commitMsg}
-          on:keydown={(e) => e.key === "Enter" && quickPush()}
+          onkeydown={(e) => e.key === "Enter" && quickPush()}
         />
-        <button class="git-btn primary" disabled={busy} on:click={quickPush}>
+        <button class="git-btn primary" disabled={busy} onclick={quickPush}>
           Commit & Push
         </button>
-        <button class="git-btn" disabled={busy} on:click={() => runCmd("git status")}>
+        <button class="git-btn" disabled={busy} onclick={() => runCmd("git status")}>
           Status
         </button>
-        <button class="git-btn" on:click={() => (logs = [])}>
+        <button class="git-btn" onclick={() => (logs = [])}>
           Clear
         </button>
-        <button class="git-btn" on:click={() => (open = false)}>
+        <button class="git-btn" onclick={() => (open = false)}>
           Tutup
         </button>
       </div>
@@ -72,7 +76,7 @@
       {/each}
     </div>
 
-    <form class="git-prompt" on:submit|preventDefault={() => runCmd(cmd)}>
+    <form class="git-prompt" onsubmit={onSubmit}>
       <span class="git-prefix">$</span>
       <input
         class="git-cmd"
