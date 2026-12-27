@@ -2254,7 +2254,7 @@
             style="background: var(--surface); border-color: var(--border-strong); color: var(--text);"
             title="Buat workflow dari instruksi AI"
           >
-            <span data-tour="ai-build" class="inline-flex items-center gap-1.5"><Cpu size={13} /> <span>AI Build</span></span>
+            <span data-tour="ai-build" class="inline-flex items-center gap-1.5"><Cpu size={13} /> <span>{tx("aiBuild")}</span></span>
           </button>
           <button
             type="button"
@@ -2277,7 +2277,7 @@
               class="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-l-lg border cursor-pointer font-medium"
               style="background: var(--surface); border-color: var(--border); color: var(--text);"
             >
-              <Save size={14} /> <span class="hidden sm:inline">Simpan</span>
+              <Save size={14} /> <span class="hidden sm:inline">{tx("save")}</span>
             </button>
             <button
               onclick={() => (saveMenuOpen = !saveMenuOpen)}
@@ -2357,7 +2357,7 @@
             title="Laporkan Bug"
           >
             <Bug size={15} class="shrink-0" />
-            <span class="hidden sm:inline truncate">Laporkan Bug</span>
+            <span class="hidden sm:inline truncate">{tx("reportBug")}</span>
           </button>
         </div>
       </nav>
@@ -2377,7 +2377,7 @@
               <input
                 bind:value={nodeSearch}
                 data-tour="nodes"
-                placeholder="Cari node..."
+                placeholder={tx("searchNode")}
                 class="w-full rounded-lg pl-7 pr-2.5 py-1.5 text-xs border outline-none"
                 style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
               />
@@ -3127,7 +3127,7 @@
             <h2 class="text-lg font-semibold">Workflows</h2>
             <input
               bind:value={wfSearch}
-              placeholder="Cari workflow..."
+              placeholder={tx("searchWorkflow")}
               class="rounded-lg px-3 py-1.5 text-xs border w-56"
               style="background: var(--surface); border-color: var(--border);"
             />
@@ -3389,7 +3389,7 @@
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
               <Bug size={15} style="color: var(--text-muted);" />
-              <span class="text-sm font-semibold">Laporkan Bug</span>
+              <span class="text-sm font-semibold">{tx("reportBug")}</span>
             </div>
             <button
               type="button"
