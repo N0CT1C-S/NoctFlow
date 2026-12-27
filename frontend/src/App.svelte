@@ -2678,6 +2678,7 @@
                   >
                     <option value="discord">Discord Webhook</option>
                     <option value="telegram">Telegram Bot</option>
+                    <option value="whatsapp">WhatsApp</option>
                   </select>
                   {#if (selectedNode.data.provider || "discord") === "telegram"}
                     <input
