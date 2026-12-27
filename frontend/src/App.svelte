@@ -18,6 +18,9 @@
   });
 
   import { onMount } from "svelte";
+  import { getLang, setLang, t } from "./lib/i18n.svelte.js";
+  import GitTerminal from "./lib/GitTerminal.svelte";
+  let gitOpen = $state(false);
   import { SvelteFlow, Background, Controls, MiniMap } from "@xyflow/svelte";
   import NoctNode from "./NoctNode.svelte";
   import NoctLogo from "./NoctLogo.svelte";
@@ -3706,3 +3709,7 @@
 <OnboardingTour bind:active={showTour} />
 
 
+
+<button data-tour="terminal" onclick={() => (gitOpen = !gitOpen)} aria-label="Terminal" title="Terminal" style="position:fixed;right:16px;bottom:16px;z-index:9999;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border,#23262d);background:var(--surface,#0c0d10);color:var(--text,#e5e7eb);cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg></button>
+<select aria-label="Language" value={getLang()} onchange={(e) => setLang(e.target.value)} style="position:fixed;right:60px;bottom:16px;z-index:9999;height:36px;padding:0 8px;border-radius:8px;border:1px solid var(--border,#23262d);background:var(--surface,#0c0d10);color:var(--text,#e5e7eb);font-size:12px;cursor:pointer;outline:none;"><option value="id">ID</option><option value="en">EN</option><option value="ja">JA</option><option value="zh">ZH</option></select>
+<GitTerminal bind:open={gitOpen} onTour={() => (showTour = true)} />
