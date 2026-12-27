@@ -1,6 +1,6 @@
 <script>
-  let { open = $bindable(false) } = $props();
-  let mode = $state("user");
+  import { DICT } from "./i18n.js";
+  let { open = $bindable(false), onTour = () => {} } = $props();
   let host = $state("NoctFlow");
   let theme = $state("dark");
   let autoSave = $state(true);
@@ -8,12 +8,8 @@
   let history = $state([]);
   let histIdx = $state(-1);
   let logs = $state([
-    { type: "sys", text: "NoctFlow CLI v1.0. Ketik 'help' atau '?' untuk daftar perintah." }
+    { type: "sys", text: tx("cliReady") }
   ]);
-
-  let prompt = $derived(
-    mode === "user" ? `${host}>` : mode === "priv" ? `${host}#` : `${host}(config)#`
-  );
 
   function push(type, text) {
     logs = [...logs, { type, text }];
@@ -22,14 +18,15 @@
   function runCmd(raw) {
     const line = raw.trim();
     if (!line) return;
-    push("in", `${prompt} ${line}`);
+    push("in", `${host}> ${line}`);
     history = [...history, line];
     histIdx = -1;
     cmd = "";
 
     const parts = line.split(/\s+/);
     const c = parts[0].toLowerCase();
-    const arg = parts.slice(1).join(" ").toLowerCase();
+    const sub = (parts[1] || "").toLowerCase();
+    const val = parts.slice(2).join(" ");
 
     if (c === "clear") {
       logs = [];
@@ -37,74 +34,61 @@
     }
 
     if (c === "help" || c === "?") {
-      if (mode === "user") {
-        push("out", "  enable              Masuk ke privileged EXEC\n  show version        Info versi NoctFlow\n  show status         Ringkasan status lokal\n  clear               Bersihkan layar\n  exit                Tutup terminal");
-      } else if (mode === "priv") {
-        push("out", "  configure terminal  Masuk ke global config\n  show running-config Tampilkan konfigurasi aktif\n  show nodes          Daftar tipe node bawaan\n  disable             Kembali ke user mode\n  clear               Bersihkan layar\n  exit                Kembali ke user mode");
-      } else {
-        push("out", "  hostname <nama>     Ubah prompt hostname\n  theme <dark|light>  Ubah status tema\n  auto-save <on|off>  Toggle auto-save\n  end                 Keluar ke privileged EXEC\n  exit                Keluar ke privileged EXEC");
-      }
+      push(
+        "out",
+        `  status                  ${tx("cliHelpStatus")}\n  config                  ${tx("cliHelpConfig")}\n  set host <nama>         ${tx("cliHelpHost")}\n  set theme <dark|light>  ${tx("cliHelpTheme")}\n  set autosave <on|off>   ${tx("cliHelpAutosave")}\n  nodes                   ${tx("cliHelpNodes")}\n  tour                    ${tx("cliHelpTour")}\n  clear                   ${tx("cliHelpClear")}\n  exit                    ${tx("cliHelpExit")}`
+      );
       return;
     }
 
-    if (mode === "user") {
-      if (c === "enable" || c === "en") {
-        mode = "priv";
+    if (c === "status") {
+      push("out", `Host: ${host} | Tema: ${theme} | Auto-save: ${autoSave ? "on" : "off"}`);
+      return;
+    }
+
+    if (c === "config") {
+      push("out", `host     = ${host}\ntheme    = ${theme}\nautosave = ${autoSave ? "on" : "off"}`);
+      return;
+    }
+
+    if (c === "nodes") {
+      push("out", "trigger, webhook, http, notify, ai-agent, shell, condition, wait, set");
+      return;
+    }
+
+    if (c === "set") {
+      if (sub === "host" && val) {
+        host = val;
+        push("out", `Host diubah ke ${host}`);
         return;
       }
-      if (c === "show" && arg === "version") {
-        push("out", "NoctFlow Frontend v1.0 (Svelte 5 + Vite)");
-        return;
-      }
-      if (c === "show" && arg === "status") {
-        push("out", `Host: ${host} | Tema: ${theme} | Auto-save: ${autoSave ? "on" : "off"}`);
-        return;
-      }
-      if (c === "exit") {
-        open = false;
-        return;
-      }
-    } else if (mode === "priv") {
-      if ((c === "configure" || c === "conf") && (arg === "terminal" || arg === "t" || !arg)) {
-        mode = "config";
-        push("sys", "Enter configuration commands, one per line. End with 'end'.");
-        return;
-      }
-      if (c === "show" && (arg === "running-config" || arg === "run")) {
-        push("out", `hostname ${host}\ntheme ${theme}\nauto-save ${autoSave ? "on" : "off"}\nend`);
-        return;
-      }
-      if (c === "show" && arg === "nodes") {
-        push("out", "trigger, webhook, http, notify, ai-agent, shell, condition, wait, set");
-        return;
-      }
-      if (c === "disable" || c === "exit") {
-        mode = "user";
-        return;
-      }
-    } else if (mode === "config") {
-      if (c === "hostname" && parts.slice(1).join(" ")) {
-        host = parts.slice(1).join(" ");
-        push("out", `Hostname diubah ke ${host}`);
-        return;
-      }
-      if (c === "theme" && (arg === "dark" || arg === "light")) {
-        theme = arg;
+      if (sub === "theme" && (val === "dark" || val === "light")) {
+        theme = val;
         push("out", `Tema diset ke ${theme}`);
         return;
       }
-      if (c === "auto-save" && (arg === "on" || arg === "off")) {
-        autoSave = arg === "on";
-        push("out", `Auto-save ${arg}`);
+      if (sub === "autosave" && (val === "on" || val === "off")) {
+        autoSave = val === "on";
+        push("out", `Auto-save diset ke ${val}`);
         return;
       }
-      if (c === "end" || c === "exit") {
-        mode = "priv";
-        return;
-      }
+      push("err", "Penggunaan: set <host|theme|autosave> <nilai>");
+      return;
     }
 
-    push("err", `% Invalid input detected: '${line}'`);
+    if (c === "tour") {
+      localStorage.removeItem("noct-tour-done");
+      open = false;
+      onTour();
+      return;
+    }
+
+    if (c === "exit") {
+      open = false;
+      return;
+    }
+
+    push("err", `Perintah tidak dikenal: '${line}'. Ketik 'help'.`);
   }
 
   function onSubmit(e) {
@@ -130,9 +114,9 @@
     <div class="cli-bar">
       <span class="cli-title">{host} CLI</span>
       <div class="cli-actions">
-        <span class="cli-badge">{mode.toUpperCase()}</span>
+        <button class="cli-btn" onclick={() => runCmd("tour")}>{tx("cliTestTour")}</button>
         <button class="cli-btn" onclick={() => (logs = [])}>Clear</button>
-        <button class="cli-btn" onclick={() => (open = false)}>Tutup</button>
+        <button class="cli-btn" onclick={() => (open = false)}>{tx("cliClose")}</button>
       </div>
     </div>
 
@@ -143,10 +127,10 @@
     </div>
 
     <form class="cli-prompt" onsubmit={onSubmit}>
-      <span class="cli-prefix">{prompt}</span>
+      <span class="cli-prefix">{host}&gt;</span>
       <input
         class="cli-cmd"
-        placeholder="ketik perintah..."
+        placeholder={tx("cliPlaceholder")}
         bind:value={cmd}
         onkeydown={onKeydown}
       />
@@ -160,7 +144,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    height: 250px;
+    height: 240px;
     background: var(--surface, #0c0d10);
     border-top: 1px solid var(--border, #23262d);
     display: flex;
@@ -184,13 +168,6 @@
     display: flex;
     align-items: center;
     gap: 8px;
-  }
-  .cli-badge {
-    font-size: 10px;
-    padding: 2px 6px;
-    border-radius: 4px;
-    border: 1px solid #D95F2B;
-    color: #D95F2B;
   }
   .cli-btn {
     background: var(--surface-alt, #14161b);

@@ -7,6 +7,9 @@ export const LANGS = [
 
 export const DICT = {
   id: {
+    cliHelpTour: "Reset & mulai ulang tour",
+    cliHelpClear: "Bersihkan layar",
+    cliHelpExit: "Tutup terminal",
     cliHelpStatus: "Cek status lokal",
     cliHelpConfig: "Lihat konfigurasi aktif",
     cliHelpHost: "Ubah nama prompt",
@@ -236,6 +239,9 @@ export const DICT = {
     accountIs: "Akun",
   },
   en: {
+    cliHelpTour: "Reset & restart tour",
+    cliHelpClear: "Clear screen",
+    cliHelpExit: "Close terminal",
     cliHelpStatus: "Check local status",
     cliHelpConfig: "View active configuration",
     cliHelpHost: "Change prompt name",
@@ -430,6 +436,9 @@ export const DICT = {
     accountIs: "Account",
   },
   zh: {
+    cliHelpTour: "重置并重启引导",
+    cliHelpClear: "清屏",
+    cliHelpExit: "关闭终端",
     cliHelpStatus: "检查本地状态",
     cliHelpConfig: "查看当前配置",
     cliHelpHost: "修改提示符名称",
@@ -620,6 +629,9 @@ export const DICT = {
     accountIs: "账户",
   },
   ja: {
+    cliHelpTour: "ツアーをリセットして再開",
+    cliHelpClear: "画面をクリア",
+    cliHelpExit: "ターミナルを閉じる",
     cliHelpStatus: "ローカル状態を確認",
     cliHelpConfig: "現在の設定を表示",
     cliHelpHost: "プロンプト名を変更",
