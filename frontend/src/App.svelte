@@ -3529,8 +3529,7 @@
             </button>
           </div>
           <p class="text-[11px]" style="color: var(--text-muted);">
-            Jelaskan alur yang diinginkan. API key diambil langsung dari tabel
-            credentials terenkripsi di backend.
+            {tx("aiPromptDescFull")}
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
             <div class="flex flex-col gap-1">

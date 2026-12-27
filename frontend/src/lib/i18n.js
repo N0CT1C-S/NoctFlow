@@ -7,6 +7,12 @@ export const LANGS = [
 
 export const DICT = {
   id: {
+    cliHelpStatus: "Cek status lokal",
+    cliHelpConfig: "Lihat konfigurasi aktif",
+    cliHelpHost: "Ubah nama prompt",
+    cliHelpTheme: "Ubah tema",
+    cliHelpAutosave: "Toggle auto-save",
+    cliHelpNodes: "Daftar node tersedia",
     aiPromptDescFull: "Jelaskan alur yang diinginkan. API key diambil langsung dari tabel credentials terenkripsi di backend.",
     aiNoKey: "Tanpa key (Ollama lokal)",
     aiInstructionLabel: "Instruksi workflow",
@@ -230,6 +236,12 @@ export const DICT = {
     accountIs: "Akun",
   },
   en: {
+    cliHelpStatus: "Check local status",
+    cliHelpConfig: "View active configuration",
+    cliHelpHost: "Change prompt name",
+    cliHelpTheme: "Change theme",
+    cliHelpAutosave: "Toggle auto-save",
+    cliHelpNodes: "List available nodes",
     aiPromptDescFull: "Describe the flow you want. API keys are read directly from the encrypted credentials table on the backend.",
     aiPromptPlaceholder: "Example: every day at 9am check server uptime, send alert to Discord on failure",
     aiNoKey: "No key (local Ollama)",
@@ -418,6 +430,12 @@ export const DICT = {
     accountIs: "Account",
   },
   zh: {
+    cliHelpStatus: "检查本地状态",
+    cliHelpConfig: "查看当前配置",
+    cliHelpHost: "修改提示符名称",
+    cliHelpTheme: "切换主题",
+    cliHelpAutosave: "切换自动保存",
+    cliHelpNodes: "列出可用节点",
     aiPromptDescFull: "描述你想要的流程。API 密钥将直接从后端加密的凭据表中读取。",
     aiPromptPlaceholder: "例如：每天上午 9 点检查服务器运行状态，失败时发送警报到 Discord",
     aiNoKey: "无密钥（本地 Ollama）",
@@ -602,6 +620,12 @@ export const DICT = {
     accountIs: "账户",
   },
   ja: {
+    cliHelpStatus: "ローカル状態を確認",
+    cliHelpConfig: "現在の設定を表示",
+    cliHelpHost: "プロンプト名を変更",
+    cliHelpTheme: "テーマを変更",
+    cliHelpAutosave: "自動保存を切り替え",
+    cliHelpNodes: "利用可能なノード一覧",
     aiPromptDescFull: "作成したいフローを説明してください。API キーはバックエンドの暗号化された認証情報テーブルから直接読み込まれます。",
     aiPromptPlaceholder: "例：毎日午前9時にサーバー稼働を確認し、失敗時に Discord へ通知",
     aiNoKey: "キーなし（ローカル Ollama）",
