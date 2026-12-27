@@ -399,6 +399,14 @@
   let authReady = $state(false);
   let lang = $state(initLang());
   const tx = (k) => DICT[lang]?.[k] ?? k;
+  const TPL_KEY = {
+    "Cek HTTP Uptime → Alert Discord": ["tpl1Title", "tpl1Desc"],
+    "Webhook → Filter Kondisi → Telegram": ["tpl2Title", "tpl2Desc"],
+    "Cron → Shell Healthcheck": ["tpl3Title", "tpl3Desc"],
+    "HTTP Fetch → Set JSON Patch → Notify": ["tpl4Title", "tpl4Desc"],
+  };
+  const tplName = (tpl) => (TPL_KEY[tpl.name] ? tx(TPL_KEY[tpl.name][0]) : tpl.name);
+  const tplDesc = (tpl) => (TPL_KEY[tpl.name] ? tx(TPL_KEY[tpl.name][1]) : tpl.desc);
 
   let authTab = $state("login");
   let wfCron = $state("");
@@ -995,7 +1003,7 @@
       sourceHandle: e.source_handle || null,
     }));
     nav = "editor";
-    showToast(`Template "${tpl.name}" dimuat`);
+    showToast(`Template "${tplName(tpl)}" dimuat`);
   }
 
   function normalizeWorkflowNodes(rawNodes) {
@@ -3177,7 +3185,7 @@
             >
               <div class="text-sm font-semibold">{tpl.name}</div>
               <p class="text-xs" style="color: var(--text-muted);">
-                {tpl.desc}
+                {tplDesc(tpl)}
               </p>
               <button
                 onclick={() => useTemplate(tpl)}
