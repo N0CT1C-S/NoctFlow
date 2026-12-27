@@ -94,7 +94,7 @@
     {:else if data.nodeType === 'ai_agent'}
       {@const m = (data.model || "").toLowerCase()}
       {#if m.includes("gpt") || m.includes("openai") || m.includes("chatgpt") || m.startsWith("o1") || m.startsWith("o3") || m.startsWith("o4")}
-        <img src="/svg/ChatGPT-Logo.svg" alt="OpenAI" class="w-4 h-4 object-contain" />
+        <img src="/svg/ChatGPT-Logo.svg" alt="OpenAI" class="w-4 h-4 object-contain invert" />
       {:else if m.includes("claude") || m.includes("anthropic")}
         <img src="/svg/Claude_AI_symbol.svg" alt="Claude" class="w-4 h-4 object-contain" />
       {:else if m.includes("gemini") || m.includes("gemma")}
@@ -110,7 +110,7 @@
       {:else if m.includes("groq")}
         <img src="/svg/Groq_logo.svg" alt="Groq" class="w-4 h-4 object-contain" />
       {:else if m.includes("glm") || m.includes("chatglm") || m.includes("zhipu")}
-        <img src="/svg/GLM.svg" alt="GLM" class="w-4 h-4 object-contain" />
+        <img src="/svg/GLM.svg" alt="GLM" class="w-4 h-4 object-contain invert" />
       {:else if m.includes("kimi") || m.includes("moonshot")}
         <img src="/svg/kimi-color.svg" alt="Kimi" class="w-4 h-4 object-contain" />
       {:else if m.includes("doubao")}
@@ -122,7 +122,7 @@
       {:else if m.includes("longcat")}
         <img src="/svg/longcat-color.svg" alt="LongCat" class="w-4 h-4 object-contain" />
       {:else if m.includes("mimo") || m.includes("xiaomi")}
-        <img src="/svg/xiaomimimo.svg" alt="Xiaomi MiMo" class="w-4 h-4 object-contain" />
+        <img src="/svg/xiaomimimo.svg" alt="Xiaomi MiMo" class="w-4 h-4 object-contain invert" />
       {:else}
         <Cpu size={15} class="text-[#64748b]" />
       {/if}
