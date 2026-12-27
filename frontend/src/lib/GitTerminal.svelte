@@ -8,15 +8,11 @@
   let history = $state([]);
   let histIdx = $state(-1);
   let logs = $state([
-    { type: "sys", text: "NoctFlow IOS CLI v1.0. Ketik 'help' atau '?' untuk daftar perintah." }
+    { type: "sys", text: "NoctFlow CLI v1.0. Ketik 'help' atau '?' untuk daftar perintah." }
   ]);
 
   let prompt = $derived(
-    mode === "user"
-      ? `${host}>`
-      : mode === "priv"
-        ? `${host}#`
-        : `${host}(config)#`
+    mode === "user" ? `${host}>` : mode === "priv" ? `${host}#` : `${host}(config)#`
   );
 
   function push(type, text) {
@@ -33,7 +29,7 @@
 
     const parts = line.split(/\s+/);
     const c = parts[0].toLowerCase();
-    const arg = parts.slice(1).join(" ");
+    const arg = parts.slice(1).join(" ").toLowerCase();
 
     if (c === "clear") {
       logs = [];
@@ -42,7 +38,7 @@
 
     if (c === "help" || c === "?") {
       if (mode === "user") {
-        push("out", "  enable            Masuk ke privileged EXEC\n  show version      Info versi NoctFlow\n  show status       Ringkasan status lokal\n  clear             Bersihkan layar\n  exit              Tutup terminal");
+        push("out", "  enable              Masuk ke privileged EXEC\n  show version        Info versi NoctFlow\n  show status         Ringkasan status lokal\n  clear               Bersihkan layar\n  exit                Tutup terminal");
       } else if (mode === "priv") {
         push("out", "  configure terminal  Masuk ke global config\n  show running-config Tampilkan konfigurasi aktif\n  show nodes          Daftar tipe node bawaan\n  disable             Kembali ke user mode\n  clear               Bersihkan layar\n  exit                Kembali ke user mode");
       } else {
@@ -57,7 +53,7 @@
         return;
       }
       if (c === "show" && arg === "version") {
-        push("out", "NoctFlow Frontend v1.0 (Svelte 5 Runes + Vite)");
+        push("out", "NoctFlow Frontend v1.0 (Svelte 5 + Vite)");
         return;
       }
       if (c === "show" && arg === "status") {
@@ -87,8 +83,8 @@
         return;
       }
     } else if (mode === "config") {
-      if (c === "hostname" && arg) {
-        host = arg;
+      if (c === "hostname" && parts.slice(1).join(" ")) {
+        host = parts.slice(1).join(" ");
         push("out", `Hostname diubah ke ${host}`);
         return;
       }
