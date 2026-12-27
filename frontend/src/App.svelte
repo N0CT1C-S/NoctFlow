@@ -20,6 +20,8 @@
   import { onMount } from "svelte";
   import GitTerminal from "./lib/GitTerminal.svelte";
   let gitOpen = $state(false);
+  import GitTerminal from "./lib/GitTerminal.svelte";
+  let gitOpen = $state(false);
   import { SvelteFlow, Background, Controls, MiniMap } from "@xyflow/svelte";
   import NoctNode from "./NoctNode.svelte";
   import NoctLogo from "./NoctLogo.svelte";
@@ -759,7 +761,7 @@
       }).catch(() => {});
     }
     token = "";
-    user = null;
+    user = { name: "Dev", email: "dev@noctflow.local" };
     workflows = [];
     allExecutions = [];
     credentials = [];
