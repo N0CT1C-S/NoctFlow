@@ -80,7 +80,7 @@
     {
       id: "tpl-uptime-discord",
       name: "Cek HTTP Uptime -> Alert Discord",
-      desc: tx("tpl1Desc"),
+      desc: "Pantau endpoint HTTP dan kirim notifikasi ke Discord melalui branch error saat gagal.",
       cron_expr: "*/5 * * * *",
       nodes: [
         {
@@ -159,7 +159,7 @@
     {
       id: "tpl-webhook-telegram",
       name: "Webhook -> Filter Kondisi -> Telegram",
-      desc: tx("tpl2Desc"),
+      desc: "Terima payload webhook custom, saring isi pesan, lalu kirim alert ke Telegram.",
       cron_expr: "",
       nodes: [
         {
@@ -237,7 +237,7 @@
     {
       id: "tpl-cron-shell",
       name: "Cron -> Shell Healthcheck",
-      desc: tx("tpl3Desc"),
+      desc: "Jalankan pengecekan disk dan memori berkala menggunakan jadwal cron UTC.",
       cron_expr: "0 * * * *",
       nodes: [
         {
@@ -291,7 +291,7 @@
     {
       id: "tpl-http-set-notify",
       name: "HTTP Fetch -> Set JSON Patch -> Notify",
-      desc: tx("tpl4Desc"),
+      desc: "Ambil data JSON dari API, tambahkan metadata dengan Set, lalu kirim ringkasan.",
       cron_expr: "",
       nodes: [
         {
