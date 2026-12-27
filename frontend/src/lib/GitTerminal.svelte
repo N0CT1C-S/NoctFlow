@@ -1,6 +1,7 @@
 <script>
   import { DICT } from "./i18n.js";
-  let { open = $bindable(false), onTour = () => {} } = $props();
+  let { open = $bindable(false), onTour = () => {}, lang = "id" } = $props();
+  const tx = (k) => DICT[lang]?.[k] ?? k;
   let host = $state("NoctFlow");
   let theme = $state("dark");
   let autoSave = $state(true);
