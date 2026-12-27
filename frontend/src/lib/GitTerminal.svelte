@@ -1,100 +1,170 @@
 <script>
-  let { open = $bindable(false), apiBase = "" } = $props();
+  let { open = $bindable(false) } = $props();
+  let mode = $state("user");
+  let host = $state("NoctFlow");
+  let theme = $state("dark");
+  let autoSave = $state(true);
   let cmd = $state("");
-  let commitMsg = $state("");
-  let busy = $state(false);
+  let history = $state([]);
+  let histIdx = $state(-1);
   let logs = $state([
-    { type: "sys", text: "Git terminal siap. Hubungkan repo lalu commit & push." }
+    { type: "sys", text: "NoctFlow IOS CLI v1.0. Ketik 'help' atau '?' untuk daftar perintah." }
   ]);
 
-  async function runCmd(command) {
-    const clean = command.trim();
-    if (!clean || busy) return;
-    logs = [...logs, { type: "in", text: `$ ${clean}` }];
-    cmd = "";
-    busy = true;
-    try {
-      const res = await fetch(`${apiBase}/api/git/exec`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cmd: clean })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        logs = [...logs, { type: "err", text: data.error || `HTTP ${res.status}` }];
-      } else {
-        logs = [...logs, { type: "out", text: data.output || "OK" }];
-      }
-    } catch (e) {
-      logs = [...logs, { type: "err", text: e.message || "Gagal terhubung ke backend" }];
-    } finally {
-      busy = false;
-    }
+  let prompt = $derived(
+    mode === "user"
+      ? `${host}>`
+      : mode === "priv"
+        ? `${host}#`
+        : `${host}(config)#`
+  );
+
+  function push(type, text) {
+    logs = [...logs, { type, text }];
   }
 
-  async function quickPush() {
-    const msg = commitMsg.trim() || "update workflow";
-    commitMsg = "";
-    await runCmd(`git add . && git commit -m "${msg}" && git push`);
+  function runCmd(raw) {
+    const line = raw.trim();
+    if (!line) return;
+    push("in", `${prompt} ${line}`);
+    history = [...history, line];
+    histIdx = -1;
+    cmd = "";
+
+    const parts = line.split(/\s+/);
+    const c = parts[0].toLowerCase();
+    const arg = parts.slice(1).join(" ");
+
+    if (c === "clear") {
+      logs = [];
+      return;
+    }
+
+    if (c === "help" || c === "?") {
+      if (mode === "user") {
+        push("out", "  enable            Masuk ke privileged EXEC\n  show version      Info versi NoctFlow\n  show status       Ringkasan status lokal\n  clear             Bersihkan layar\n  exit              Tutup terminal");
+      } else if (mode === "priv") {
+        push("out", "  configure terminal  Masuk ke global config\n  show running-config Tampilkan konfigurasi aktif\n  show nodes          Daftar tipe node bawaan\n  disable             Kembali ke user mode\n  clear               Bersihkan layar\n  exit                Kembali ke user mode");
+      } else {
+        push("out", "  hostname <nama>     Ubah prompt hostname\n  theme <dark|light>  Ubah status tema\n  auto-save <on|off>  Toggle auto-save\n  end                 Keluar ke privileged EXEC\n  exit                Keluar ke privileged EXEC");
+      }
+      return;
+    }
+
+    if (mode === "user") {
+      if (c === "enable" || c === "en") {
+        mode = "priv";
+        return;
+      }
+      if (c === "show" && arg === "version") {
+        push("out", "NoctFlow Frontend v1.0 (Svelte 5 Runes + Vite)");
+        return;
+      }
+      if (c === "show" && arg === "status") {
+        push("out", `Host: ${host} | Tema: ${theme} | Auto-save: ${autoSave ? "on" : "off"}`);
+        return;
+      }
+      if (c === "exit") {
+        open = false;
+        return;
+      }
+    } else if (mode === "priv") {
+      if ((c === "configure" || c === "conf") && (arg === "terminal" || arg === "t" || !arg)) {
+        mode = "config";
+        push("sys", "Enter configuration commands, one per line. End with 'end'.");
+        return;
+      }
+      if (c === "show" && (arg === "running-config" || arg === "run")) {
+        push("out", `hostname ${host}\ntheme ${theme}\nauto-save ${autoSave ? "on" : "off"}\nend`);
+        return;
+      }
+      if (c === "show" && arg === "nodes") {
+        push("out", "trigger, webhook, http, notify, ai-agent, shell, condition, wait, set");
+        return;
+      }
+      if (c === "disable" || c === "exit") {
+        mode = "user";
+        return;
+      }
+    } else if (mode === "config") {
+      if (c === "hostname" && arg) {
+        host = arg;
+        push("out", `Hostname diubah ke ${host}`);
+        return;
+      }
+      if (c === "theme" && (arg === "dark" || arg === "light")) {
+        theme = arg;
+        push("out", `Tema diset ke ${theme}`);
+        return;
+      }
+      if (c === "auto-save" && (arg === "on" || arg === "off")) {
+        autoSave = arg === "on";
+        push("out", `Auto-save ${arg}`);
+        return;
+      }
+      if (c === "end" || c === "exit") {
+        mode = "priv";
+        return;
+      }
+    }
+
+    push("err", `% Invalid input detected: '${line}'`);
   }
 
   function onSubmit(e) {
     e.preventDefault();
     runCmd(cmd);
   }
+
+  function onKeydown(e) {
+    if (e.key === "ArrowUp" && history.length > 0) {
+      e.preventDefault();
+      histIdx = histIdx === -1 ? history.length - 1 : Math.max(0, histIdx - 1);
+      cmd = history[histIdx];
+    } else if (e.key === "ArrowDown" && histIdx !== -1) {
+      e.preventDefault();
+      histIdx = histIdx < history.length - 1 ? histIdx + 1 : -1;
+      cmd = histIdx === -1 ? "" : history[histIdx];
+    }
+  }
 </script>
 
 {#if open}
-  <div class="git-drawer">
-    <div class="git-bar">
-      <span class="git-title">Git Terminal</span>
-      <div class="git-actions">
-        <input
-          class="git-input"
-          placeholder="pesan commit..."
-          bind:value={commitMsg}
-          onkeydown={(e) => e.key === "Enter" && quickPush()}
-        />
-        <button class="git-btn primary" disabled={busy} onclick={quickPush}>
-          Commit & Push
-        </button>
-        <button class="git-btn" disabled={busy} onclick={() => runCmd("git status")}>
-          Status
-        </button>
-        <button class="git-btn" onclick={() => (logs = [])}>
-          Clear
-        </button>
-        <button class="git-btn" onclick={() => (open = false)}>
-          Tutup
-        </button>
+  <div class="cli-drawer">
+    <div class="cli-bar">
+      <span class="cli-title">{host} CLI</span>
+      <div class="cli-actions">
+        <span class="cli-badge">{mode.toUpperCase()}</span>
+        <button class="cli-btn" onclick={() => (logs = [])}>Clear</button>
+        <button class="cli-btn" onclick={() => (open = false)}>Tutup</button>
       </div>
     </div>
 
-    <div class="git-logs">
+    <div class="cli-logs">
       {#each logs as line}
-        <pre class="git-line {line.type}">{line.text}</pre>
+        <pre class="cli-line {line.type}">{line.text}</pre>
       {/each}
     </div>
 
-    <form class="git-prompt" onsubmit={onSubmit}>
-      <span class="git-prefix">$</span>
+    <form class="cli-prompt" onsubmit={onSubmit}>
+      <span class="cli-prefix">{prompt}</span>
       <input
-        class="git-cmd"
-        placeholder="git status / git remote -v / git push"
+        class="cli-cmd"
+        placeholder="ketik perintah..."
         bind:value={cmd}
-        disabled={busy}
+        onkeydown={onKeydown}
       />
     </form>
   </div>
 {/if}
 
 <style>
-  .git-drawer {
+  .cli-drawer {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
-    height: 240px;
+    height: 250px;
     background: var(--surface, #0c0d10);
     border-top: 1px solid var(--border, #23262d);
     display: flex;
@@ -102,35 +172,31 @@
     z-index: 10000;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
-  .git-bar {
+  .cli-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--border, #23262d);
   }
-  .git-title {
+  .cli-title {
     font-size: 12px;
     font-weight: 600;
     color: var(--text, #e5e7eb);
   }
-  .git-actions {
+  .cli-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
   }
-  .git-input,
-  .git-cmd {
-    background: var(--surface-alt, #14161b);
-    border: 1px solid var(--border, #23262d);
-    color: var(--text, #e5e7eb);
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 12px;
-    outline: none;
+  .cli-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid #D95F2B;
+    color: #D95F2B;
   }
-  .git-btn {
+  .cli-btn {
     background: var(--surface-alt, #14161b);
     border: 1px solid var(--border, #23262d);
     color: var(--text, #e5e7eb);
@@ -139,16 +205,7 @@
     font-size: 11px;
     cursor: pointer;
   }
-  .git-btn.primary {
-    background: #D95F2B;
-    border-color: transparent;
-    color: #fff;
-  }
-  .git-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-  .git-logs {
+  .cli-logs {
     flex: 1;
     overflow-y: auto;
     padding: 8px 12px;
@@ -156,30 +213,40 @@
     flex-direction: column;
     gap: 4px;
   }
-  .git-line {
+  .cli-line {
     margin: 0;
     font-size: 12px;
     white-space: pre-wrap;
     color: var(--text-muted, #9ca3af);
   }
-  .git-line.in {
+  .cli-line.in {
     color: var(--text, #e5e7eb);
   }
-  .git-line.err {
+  .cli-line.err {
     color: #f87171;
   }
-  .git-prompt {
+  .cli-line.sys {
+    color: #D95F2B;
+  }
+  .cli-prompt {
     display: flex;
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
     border-top: 1px solid var(--border, #23262d);
   }
-  .git-prefix {
+  .cli-prefix {
     color: #D95F2B;
     font-size: 12px;
+    white-space: nowrap;
   }
-  .git-cmd {
+  .cli-cmd {
     flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text, #e5e7eb);
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
   }
 </style>
