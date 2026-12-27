@@ -391,6 +391,242 @@
         { id: "e3", source: "3", target: "4", source_handle: null },
       ],
     },
+    {
+      id: "tpl-ai-telegram",
+      name: "Trigger -> AI Agent -> Telegram",
+      desc: "Ringkas atau balas pesan otomatis menggunakan AI Agent lalu kirim hasilnya ke Telegram.",
+      cron_expr: "",
+      nodes: [
+        {
+          id: "1",
+          type: "trigger",
+          position: { x: 200, y: 50 },
+          data: {
+            label: "Mulai",
+            nodeType: "trigger",
+            url: "",
+            method: "GET",
+            body: "",
+            headers: "{}",
+            command: "",
+            operator: "contains",
+            value: "",
+            path: "",
+            provider: "discord",
+            webhook_url: "",
+            bot_token: "",
+            chat_id: "",
+            message: "",
+          },
+        },
+        {
+          id: "2",
+          type: "ai_agent",
+          position: { x: 200, y: 170 },
+          data: {
+            label: "AI Agent",
+            nodeType: "ai_agent",
+            base_url: "https://api.groq.com/openai/v1",
+            model: "openai/gpt-oss-120b",
+            api_key: "{{ $env.GROQ_API_KEY }}",
+            system_prompt: "Kamu asisten singkat dan jelas.",
+            prompt: "Ringkas teks ini: {{ $json.pesan }}",
+            timeout_secs: 30,
+          },
+        },
+        {
+          id: "3",
+          type: "notify",
+          position: { x: 200, y: 290 },
+          data: {
+            label: "Kirim Telegram",
+            nodeType: "notify",
+            provider: "telegram",
+            webhook_url: "",
+            bot_token: "{{ $env.TELEGRAM_TOKEN }}",
+            chat_id: "{{ $env.TELEGRAM_CHAT_ID }}",
+            message: "{{ $json.content }}",
+          },
+        },
+      ],
+      edges: [
+        { id: "e1", source: "1", target: "2", source_handle: null },
+        { id: "e2", source: "2", target: "3", source_handle: null },
+      ],
+    },
+    {
+      id: "tpl-webhook-ai-discord",
+      name: "Webhook -> AI Summary -> Discord",
+      desc: "Terima payload webhook, ringkas dengan AI, lalu kirim laporan ke channel Discord.",
+      cron_expr: "",
+      nodes: [
+        {
+          id: "1",
+          type: "webhook",
+          position: { x: 200, y: 50 },
+          data: {
+            label: "Webhook Masuk",
+            nodeType: "webhook",
+            path: "ai-summary",
+          },
+        },
+        {
+          id: "2",
+          type: "ai_agent",
+          position: { x: 200, y: 170 },
+          data: {
+            label: "AI Summary",
+            nodeType: "ai_agent",
+            base_url: "https://api.groq.com/openai/v1",
+            model: "openai/gpt-oss-120b",
+            api_key: "{{ $env.GROQ_API_KEY }}",
+            system_prompt: "Ringkas payload menjadi 2 kalimat.",
+            prompt: "{{ $json.text }}",
+            timeout_secs: 30,
+          },
+        },
+        {
+          id: "3",
+          type: "notify",
+          position: { x: 200, y: 290 },
+          data: {
+            label: "Alert Discord",
+            nodeType: "notify",
+            provider: "discord",
+            webhook_url: "{{ $env.DISCORD_WEBHOOK }}",
+            bot_token: "",
+            chat_id: "",
+            message: "{{ $json.content }}",
+          },
+        },
+      ],
+      edges: [
+        { id: "e1", source: "1", target: "2", source_handle: null },
+        { id: "e2", source: "2", target: "3", source_handle: null },
+      ],
+    },
+    {
+      id: "tpl-cron-ai-wa",
+      name: "Cron -> AI Daily Report -> WhatsApp",
+      desc: "Buat laporan harian otomatis sesuai jadwal cron lalu kirim ke WhatsApp.",
+      cron_expr: "0 8 * * *",
+      nodes: [
+        {
+          id: "1",
+          type: "trigger",
+          position: { x: 200, y: 50 },
+          data: {
+            label: "Jadwal Harian",
+            nodeType: "trigger",
+          },
+        },
+        {
+          id: "2",
+          type: "ai_agent",
+          position: { x: 200, y: 170 },
+          data: {
+            label: "AI Report",
+            nodeType: "ai_agent",
+            base_url: "https://api.groq.com/openai/v1",
+            model: "openai/gpt-oss-120b",
+            api_key: "{{ $env.GROQ_API_KEY }}",
+            system_prompt: "Buat pengingat pagi singkat.",
+            prompt: "Buat checklist produktivitas hari ini.",
+            timeout_secs: 30,
+          },
+        },
+        {
+          id: "3",
+          type: "notify",
+          position: { x: 200, y: 290 },
+          data: {
+            label: "Kirim WA",
+            nodeType: "notify",
+            provider: "whatsapp",
+            webhook_url: "",
+            bot_token: "",
+            chat_id: "",
+            message: "{{ $json.content }}",
+          },
+        },
+      ],
+      edges: [
+        { id: "e1", source: "1", target: "2", source_handle: null },
+        { id: "e2", source: "2", target: "3", source_handle: null },
+      ],
+    },
+    {
+      id: "tpl-http-cond-ai",
+      name: "HTTP Fetch -> Condition -> AI -> Notify",
+      desc: "Cek data API, saring dengan Condition, lalu analisis dengan AI sebelum kirim notifikasi.",
+      cron_expr: "",
+      nodes: [
+        {
+          id: "1",
+          type: "trigger",
+          position: { x: 200, y: 40 },
+          data: { label: "Mulai", nodeType: "trigger" },
+        },
+        {
+          id: "2",
+          type: "http_request",
+          position: { x: 200, y: 150 },
+          data: {
+            label: "Fetch API",
+            nodeType: "http_request",
+            url: "https://httpbin.org/json",
+            method: "GET",
+            headers: "{}",
+            timeout_secs: 15,
+          },
+        },
+        {
+          id: "3",
+          type: "condition",
+          position: { x: 200, y: 260 },
+          data: {
+            label: "Cek Error",
+            nodeType: "condition",
+            operator: "contains",
+            value: "error",
+          },
+        },
+        {
+          id: "4",
+          type: "ai_agent",
+          position: { x: 200, y: 370 },
+          data: {
+            label: "Analisis AI",
+            nodeType: "ai_agent",
+            base_url: "https://api.groq.com/openai/v1",
+            model: "openai/gpt-oss-120b",
+            api_key: "{{ $env.GROQ_API_KEY }}",
+            system_prompt: "Jelaskan penyebab error dengan singkat.",
+            prompt: "{{ $json }}",
+            timeout_secs: 30,
+          },
+        },
+        {
+          id: "5",
+          type: "notify",
+          position: { x: 200, y: 480 },
+          data: {
+            label: "Notify Telegram",
+            nodeType: "notify",
+            provider: "telegram",
+            bot_token: "{{ $env.TELEGRAM_TOKEN }}",
+            chat_id: "{{ $env.TELEGRAM_CHAT_ID }}",
+            message: "{{ $json.content }}",
+          },
+        },
+      ],
+      edges: [
+        { id: "e1", source: "1", target: "2", source_handle: null },
+        { id: "e2", source: "2", target: "3", source_handle: null },
+        { id: "e3", source: "3", target: "4", source_handle: null },
+        { id: "e4", source: "4", target: "5", source_handle: null },
+      ],
+    },
   ];
 
   let apiUrl = $state(localStorage.getItem("noct-api") || DEFAULT_API);
@@ -3336,7 +3572,16 @@
             class="p-4 rounded-xl border flex flex-col gap-3 text-xs"
             style="background: var(--surface); border-color: var(--border);"
           >
-            <div class="font-medium">{tx("accountLabel")} {user.name} ({user.email})</div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-medium">{tx("accountLabel")} {user.name} ({user.email})</div>
+              <button
+                onclick={logout}
+                class="noct-btn px-3 py-1 rounded-lg border cursor-pointer shrink-0"
+                style="background: var(--surface-alt); border-color: var(--border);"
+              >
+                Ganti Akun
+              </button>
+            </div>
             <div class="flex items-center justify-between">
               <span style="color: var(--text-muted);">{tx("gridCanvas")}</span>
               <button
