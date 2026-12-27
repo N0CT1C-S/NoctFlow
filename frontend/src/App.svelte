@@ -80,7 +80,7 @@
     {
       id: "tpl-uptime-discord",
       name: "Cek HTTP Uptime -> Alert Discord",
-      desc: "Pantau endpoint HTTP dan kirim notifikasi ke Discord melalui branch error saat gagal.",
+      desc: tx("tpl1Desc"),
       cron_expr: "*/5 * * * *",
       nodes: [
         {
@@ -159,7 +159,7 @@
     {
       id: "tpl-webhook-telegram",
       name: "Webhook -> Filter Kondisi -> Telegram",
-      desc: "Terima payload webhook custom, saring isi pesan, lalu kirim alert ke Telegram.",
+      desc: tx("tpl2Desc"),
       cron_expr: "",
       nodes: [
         {
@@ -237,7 +237,7 @@
     {
       id: "tpl-cron-shell",
       name: "Cron -> Shell Healthcheck",
-      desc: "Jalankan pengecekan disk dan memori berkala menggunakan jadwal cron UTC.",
+      desc: tx("tpl3Desc"),
       cron_expr: "0 * * * *",
       nodes: [
         {
@@ -291,7 +291,7 @@
     {
       id: "tpl-http-set-notify",
       name: "HTTP Fetch -> Set JSON Patch -> Notify",
-      desc: "Ambil data JSON dari API, tambahkan metadata dengan Set, lalu kirim ringkasan.",
+      desc: tx("tpl4Desc"),
       cron_expr: "",
       nodes: [
         {
@@ -1238,7 +1238,7 @@
       showToast("Berhasil disimpan");
       return true;
     }
-    statusText = "Gagal simpan";
+    statusText = tx("saveFailed");
     statusKind = "error";
     showToast("Gagal menyimpan workflow", "error");
     return false;
@@ -1377,7 +1377,7 @@
     if (res.ok) {
       const exec = await res.json();
       statusText =
-        exec.status === "success" ? `Selesai (${exec.duration_ms}ms)` : "Gagal";
+        exec.status === "success" ? `Selesai (${exec.duration_ms}ms)` : tx("failedLabel");
       statusKind = exec.status === "success" ? "success" : "error";
       logs = JSON.parse(exec.logs_json || "[]");
       applyNodeErrors(logs);
@@ -1414,7 +1414,7 @@
     bugError = "";
     bugFallbackUrl = "";
     if (!bugTitle.trim() || !bugDesc.trim()) {
-      bugError = "Judul dan deskripsi bug wajib diisi.";
+      bugError = `${tx("bugTitleLabel")} dan deskripsi bug wajib diisi.`;
       return;
     }
     bugLoading = true;
@@ -1686,7 +1686,7 @@
             <h1
               class="text-2xl sm:text-[32px] font-semibold tracking-tight leading-[1.18]"
             >
-              Rangkai alur sekali, biarkan sistem yang bekerja.
+              {tx("authHeroTitle")}
             </h1>
             <p
               class="text-xs sm:text-sm leading-relaxed max-w-lg"
@@ -1841,7 +1841,7 @@
                 ? 'var(--text)'
                 : 'var(--text-muted)'};"
             >
-              Masuk
+              {tx("login")}
             </button>
             <button
               type="button"
@@ -1857,7 +1857,7 @@
                 ? 'var(--text)'
                 : 'var(--text-muted)'};"
             >
-              Daftar
+              {tx("register")}
             </button>
           </div>
 
@@ -1873,7 +1873,7 @@
                       class="text-[11px] font-medium"
                       style="color: var(--text-muted);"
                     >
-                      Nama lengkap
+                      {tx("fullName")}
                     </span>
                     <div class="relative">
                       <User
@@ -1883,7 +1883,7 @@
                       />
                       <input
                         bind:value={authName}
-                        placeholder="Nama kamu"
+                        placeholder={tx("yourName")}
                         required
                         class="w-full rounded-xl pl-9 pr-3 py-2.5 border outline-none"
                         style="background: var(--bg); border-color: var(--border); color: var(--text);"
@@ -1991,7 +1991,7 @@
                   d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"
                 />
               </svg>
-              Masuk dengan GitHub
+              {tx("loginGithub")}
             </a>
             <button
               type="submit"
@@ -2053,8 +2053,7 @@
               </svg>
               <span>
                 {authTab === "login"
-                  ? "Masuk dengan Google"
-                  : "Daftar dengan Google"}
+                  ? tx("loginGoogle") : tx("registerGoogle")}
               </span>
             </button>
           {/if}
@@ -2093,7 +2092,7 @@
                 }}
                 class="hover:underline cursor-pointer"
               >
-                Kembali ke masuk
+                {tx("backToLogin")}
               </button>
             {/if}
           </div>
@@ -2133,7 +2132,7 @@
               onclick={() => (wfActive = !wfActive)}
               data-tour="toggle"
               aria-label="Toggle status workflow"
-              title={wfActive ? "Nonaktifkan schedule" : "Aktifkan schedule"}
+              title={wfActive ? tx("scheduleOff") : tx("scheduleOn")}
               class="relative w-8 h-4.5 rounded-full transition-colors cursor-pointer shrink-0"
               style={wfActive
                 ? "background: #22c55e;"
@@ -2147,7 +2146,7 @@
             <div
               class="flex items-center h-7 px-2 rounded-lg border focus-within:border-[#D95F2B]"
               style="background: var(--surface); border-color: var(--border);"
-              title="Interval eksekusi dalam detik (0 = manual/webhook)"
+              title={tx("intervalTitle")}
             >
               <input
                 type="text"
@@ -2222,7 +2221,7 @@
           }}
           class="p-2 rounded-lg border cursor-pointer"
           style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
-          aria-label="Pengaturan"
+          aria-label={tx("settings")}
         >
           <Settings size={14} />
         </button>
@@ -2252,7 +2251,7 @@
             }}
             class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg border cursor-pointer font-medium"
             style="background: var(--surface); border-color: var(--border-strong); color: var(--text);"
-            title="Buat workflow dari instruksi AI"
+            title={tx("aiBuildTitle")}
           >
             <span data-tour="ai-build" class="inline-flex items-center gap-1.5"><Cpu size={13} /> <span>{tx("aiBuild")}</span></span>
           </button>
@@ -2284,7 +2283,7 @@
               class="px-2 py-1.5 rounded-r-lg border border-l-0 cursor-pointer"
               style="background: var(--surface); border-color: var(--border); color: var(--text-muted);"
               data-tour="run"
-              aria-label="Opsi simpan"
+              aria-label={tx("saveOptions")}
             >
               <ChevronDown size={13} />
             </button>
@@ -2297,7 +2296,7 @@
                   onclick={openSaveAs}
                   class="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs cursor-pointer text-left"
                 >
-                  <FilePlus size={13} /> Simpan sebagai...
+                  <FilePlus size={13} /> {tx("saveAs")}
                 </button>
                 <button
                   onclick={exportJson}
@@ -2354,7 +2353,7 @@
             onclick={openBugModal}
             class="noct-btn w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium cursor-pointer"
             style="color: var(--text-muted);"
-            title="Laporkan Bug"
+            title={tx("reportBug")}
           >
             <Bug size={15} class="shrink-0" />
             <span class="hidden sm:inline truncate">{tx("reportBug")}</span>
@@ -2445,7 +2444,7 @@
                 <button
                   onclick={(e) => deleteWorkflow(wf.id, e)}
                   class="cursor-pointer opacity-70 hover:text-rose-500"
-                  aria-label="Hapus"
+                  aria-label={tx("delete")}
                 >
                   <Trash2 size={13} />
                 </button>
@@ -2523,7 +2522,7 @@
                   >
                     <AlertCircle size={13} class="shrink-0 mt-0.5" />
                     <span class="break-all">
-                      {selectedNode.data.errorMessage || "Eksekusi node gagal"}
+                      {selectedNode.data.errorMessage || tx("nodeExecFailed")}
                     </span>
                   </div>
                 {/if}
@@ -2559,7 +2558,7 @@
                     </button>
                   {:else}
                     <p class="text-[11px]" style="color: var(--text-muted);">
-                      Simpan workflow dulu untuk membuat Webhook URL.
+                      {tx("saveFirstWebhook")}
                     </p>
                   {/if}
                 {/if}
@@ -2992,7 +2991,7 @@
                     style="background: var(--surface-alt); border-color: var(--border-strong); color: var(--text);"
                   >
                     <Play size={12} />
-                    {testLoading ? "Menguji..." : "Test Node"}
+                    {testLoading ? "Menguji..." : tx("testNode")}
                   </button>
                   {#if testResult}
                     <div
@@ -3029,7 +3028,7 @@
                   class="noct-btn flex items-center justify-center gap-1.5 py-2 rounded-lg border cursor-pointer text-xs font-medium text-rose-400 transition-colors hover:bg-rose-500/10 hover:border-rose-500/40"
                   style="background: transparent; border-color: rgba(244, 63, 94, 0.25);"
                 >
-                  <Trash2 size={13} /> Hapus Node
+                  <Trash2 size={13} /> {tx("deleteNode")}
                 </button>
                 </div>
               {/key}
@@ -3094,7 +3093,7 @@
             <div>
               <h2 class="text-lg font-semibold">{tx("navDashboard")}</h2>
               <p class="text-xs" style="color: var(--text-muted);">
-                Ringkasan real-time dari database SQLite kamu.
+                {tx("dashSub")}
               </p>
             </div>
             <button
@@ -3102,11 +3101,11 @@
               class="px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
               style="background: var(--accent); color: var(--accent-text);"
             >
-              + Workflow Baru
+              + {tx("newWorkflow")}
             </button>
           </div>
           <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            {#each [["Total Workflow", dashboardStats?.total_workflows ?? 0], ["Aktif", dashboardStats?.active_workflows ?? 0], ["Total Eksekusi", dashboardStats?.total_executions ?? 0], ["Sukses", dashboardStats?.successful_executions ?? 0], ["Gagal", dashboardStats?.failed_executions ?? 0]] as [label, val]}
+            {#each [[tx("totalWorkflow"), dashboardStats?.total_workflows ?? 0], [tx("activeLabel"), dashboardStats?.active_workflows ?? 0], [tx("totalExec"), dashboardStats?.total_executions ?? 0], [tx("successLabel"), dashboardStats?.successful_executions ?? 0], [tx("failedLabel"), dashboardStats?.failed_executions ?? 0]] as [label, val]}
               <div
                 class="noct-card-lift p-4 rounded-xl border"
                 style="background: var(--surface); border-color: var(--border);"
@@ -3153,14 +3152,14 @@
                     class="px-3 py-1.5 rounded-lg border text-xs cursor-pointer"
                     style="border-color: var(--border);"
                   >
-                    Buka
+                    {tx("open")}
                   </button>
                   <button
                     onclick={(e) => deleteWorkflow(wf.id, e)}
                     class="px-3 py-1.5 rounded-lg border text-xs cursor-pointer hover:text-rose-500"
                     style="border-color: var(--border);"
                   >
-                    Hapus
+                    {tx("delete")}
                   </button>
                 </div>
               </div>
@@ -3185,7 +3184,7 @@
                 class="self-start px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
                 style="background: var(--accent); color: var(--accent-text);"
               >
-                Gunakan Template
+                {tx("useTemplate")}
               </button>
             </div>
           {/each}
@@ -3195,14 +3194,14 @@
           class="noct-view-in flex-1 p-6 overflow-y-auto flex flex-col gap-3"
         >
           <div class="flex items-center justify-between">
-            <h2 class="text-lg font-semibold">Riwayat Eksekusi</h2>
+            <h2 class="text-lg font-semibold">{tx("execHistory")}</h2>
             <button
               type="button"
               onclick={fetchLiveLogs}
               class="flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs cursor-pointer hover:opacity-80"
               style="background: var(--surface); border-color: var(--border);"
             >
-              <RefreshCw size={12} /> Muat Live Logs
+              <RefreshCw size={12} /> {tx("loadLiveLogs")}
             </button>
           </div>
           {#if liveLogs.length > 0}
@@ -3251,12 +3250,12 @@
           <div>
             <h2 class="text-lg font-semibold">{tx("navCredentials")}</h2>
             <p class="text-xs mt-1" style="color: var(--text-muted);">
-              Gunakan <code
+              {tx("credDesc1")} <code
                 class="px-1 py-0.5 rounded border"
                 style="background: var(--surface-alt); border-color: var(--border);"
               >
                 {"{{ $env.NAMA }}"}
-              </code> di node agar secret tidak ikut terekspos saat export JSON.
+              </code> {tx("credDesc2")}
             </p>
           </div>
           <form
@@ -3265,7 +3264,7 @@
           >
             <input
               bind:value={credName}
-              placeholder="Nama token"
+              placeholder={tx("credNamePlaceholder")}
               required
               class="rounded-lg px-3 py-2 text-xs border"
               style="background: var(--surface); border-color: var(--border);"
@@ -3288,10 +3287,10 @@
               />
               <button
                 type="submit"
-                class="px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                class="px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer shrink-0 whitespace-nowrap"
                 style="background: var(--accent); color: var(--accent-text);"
               >
-                Simpan
+                {tx("save")}
               </button>
             </div>
           </form>
@@ -3321,20 +3320,20 @@
         <div
           class="noct-view-in flex-1 p-6 overflow-y-auto flex flex-col gap-5 max-w-xl"
         >
-          <h2 class="text-lg font-semibold">Pengaturan</h2>
+          <h2 class="text-lg font-semibold">{tx("settings")}</h2>
           <div
             class="p-4 rounded-xl border flex flex-col gap-3 text-xs"
             style="background: var(--surface); border-color: var(--border);"
           >
-            <div class="font-medium">Akun: {user.name} ({user.email})</div>
+            <div class="font-medium">{tx("accountLabel")} {user.name} ({user.email})</div>
             <div class="flex items-center justify-between">
-              <span style="color: var(--text-muted);">Grid Kanvas</span>
+              <span style="color: var(--text-muted);">{tx("gridCanvas")}</span>
               <button
                 onclick={toggleGrid}
                 class="px-3 py-1 rounded-lg border cursor-pointer"
                 style="border-color: var(--border);"
               >
-                {showGrid ? "Aktif" : "Mati"}
+                {showGrid ? tx("activeLabel") : "Mati"}
               </button>
             </div>
             <div class="flex items-center justify-between">
@@ -3344,7 +3343,7 @@
                 class="px-3 py-1 rounded-lg border cursor-pointer"
                 style="border-color: var(--border);"
               >
-                {showMiniMap ? "Aktif" : "Mati"}
+                {showMiniMap ? tx("activeLabel") : "Mati"}
               </button>
             </div>
             <div class="flex gap-2">
@@ -3357,9 +3356,7 @@
                 onclick={testApiConnection}
                 class="px-3 py-1.5 rounded-lg border cursor-pointer"
                 style="border-color: var(--border);"
-              >
-                Tes API
-              </button>
+              >{tx("testApi")}</button>
               {#if pingStatus}<span class="self-center">{pingStatus}</span>{/if}
             </div>
             <div class="flex items-center gap-2 pt-1">
@@ -3368,7 +3365,7 @@
                 class="noct-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg border cursor-pointer"
                 style="background: var(--surface-alt); border-color: var(--border);"
               >
-                <Bug size={13} /> Laporkan Bug
+                <Bug size={13} /> {tx("reportBug")}
               </button>
               
             </div>
@@ -3401,44 +3398,44 @@
             </button>
           </div>
           <p class="text-[11px]" style="color: var(--text-muted);">
-            Laporan dikirim langsung ke pemilik NoctFlow melalui backend tanpa membocorkan webhook.
+            {tx("bugDesc")}
           </p>
           <div class="flex flex-col gap-1 text-xs">
             <span class="text-[10px]" style="color: var(--text-muted);">
-              Judul
+              {tx("bugTitleLabel")}
             </span>
             <input
               bind:value={bugTitle}
               maxlength="160"
               required
-              placeholder="Ringkasan singkat masalah"
+              placeholder={tx("bugTitlePlaceholder")}
               class="rounded-lg px-2.5 py-2 border text-xs outline-none"
               style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
             />
           </div>
           <div class="flex flex-col gap-1 text-xs">
             <span class="text-[10px]" style="color: var(--text-muted);">
-              Deskripsi bug
+              {tx("bugBodyLabel")}
             </span>
             <textarea
               bind:value={bugDesc}
               rows="3"
               maxlength="3000"
               required
-              placeholder="Apa yang terjadi dan apa yang seharusnya terjadi?"
+              placeholder={tx("bugBodyPlaceholder")}
               class="rounded-lg px-2.5 py-2 border text-xs outline-none resize-none"
               style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
             ></textarea>
           </div>
           <div class="flex flex-col gap-1 text-xs">
             <span class="text-[10px]" style="color: var(--text-muted);">
-              Langkah reproduksi (opsional)
+              {tx("bugStepsLabel")}
             </span>
             <textarea
               bind:value={bugSteps}
               rows="2"
               maxlength="2000"
-              placeholder="1. Buka editor 2. Tambah node ..."
+              placeholder={tx("bugStepsPlaceholder")}
               class="rounded-lg px-2.5 py-2 border text-xs outline-none resize-none"
               style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
             ></textarea>
@@ -3471,7 +3468,7 @@
                 class="noct-btn self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-medium"
                 style="background: var(--surface); border-color: var(--border-strong); color: var(--text);"
               >
-                <ExternalLink size={12} /> Buka GitHub Issue
+                <ExternalLink size={12} /> {tx("openGithubIssue")}
               </a>
             </div>
           {/if}
@@ -3483,7 +3480,7 @@
               class="noct-btn px-3 py-1.5 text-xs rounded-lg border cursor-pointer disabled:opacity-50"
               style="border-color: var(--border); color: var(--text-muted);"
             >
-              Batal
+              {tx("cancel")}
             </button>
             <button
               type="submit"
@@ -3491,7 +3488,7 @@
               class="noct-btn px-3.5 py-1.5 text-xs rounded-lg font-semibold cursor-pointer disabled:opacity-60"
               style="background: var(--accent); color: var(--accent-text);"
             >
-              {bugLoading ? "Mengirim..." : "Kirim Laporan"}
+              {bugLoading ? "Mengirim..." : tx("bugSend")}
             </button>
           </div>
         </form>
@@ -3572,7 +3569,7 @@
             <textarea
               bind:value={aiBuildPrompt}
               rows="3"
-              placeholder="Contoh: tiap jam 9 pagi cek uptime server, kalau gagal kirim alert ke Discord"
+              placeholder={tx("aiPromptPlaceholder")}
               class="rounded-lg px-2.5 py-2 border text-xs outline-none resize-none"
               style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
             ></textarea>
@@ -3603,7 +3600,7 @@
               class="px-3 py-1.5 text-xs rounded-lg border cursor-pointer disabled:opacity-50"
               style="border-color: var(--border); color: var(--text-muted);"
             >
-              Batal
+              {tx("cancel")}
             </button>
             <button
               type="submit"
@@ -3627,7 +3624,7 @@
           style="background: var(--surface); border-color: var(--border);"
         >
           <div class="flex items-center justify-between">
-            <span class="text-sm font-semibold">Simpan sebagai</span>
+            <span class="text-sm font-semibold">{tx("saveAsTitle")}</span>
             <button onclick={() => (saveAsOpen = false)} class="cursor-pointer">
               <X size={15} />
             </button>
@@ -3643,14 +3640,14 @@
               class="px-3 py-1.5 text-xs rounded-lg border cursor-pointer"
               style="border-color: var(--border);"
             >
-              Batal
+              {tx("cancel")}
             </button>
             <button
               onclick={confirmSaveAs}
-              class="px-3 py-1.5 text-xs rounded-lg font-semibold cursor-pointer"
+              class="px-3 py-1.5 text-xs rounded-lg font-semibold cursor-pointer shrink-0 whitespace-nowrap"
               style="background: var(--accent); color: var(--accent-text);"
             >
-              Simpan
+              {tx("save")}
             </button>
           </div>
         </div>
@@ -3681,9 +3678,9 @@
       class="noct-pop w-full max-w-sm rounded-xl border p-5"
       style="background: var(--surface); border-color: var(--border-strong); color: var(--text);"
     >
-      <h3 class="text-sm font-semibold">Hapus workflow?</h3>
+      <h3 class="text-sm font-semibold">{tx("deleteWfTitle")}</h3>
       <p class="mt-1.5 text-xs" style="color: var(--text-muted);">
-        Data workflow ini bakal dihapus permanen dan tidak bisa dikembalikan.
+        {tx("deleteWfDesc")}
       </p>
       <div class="mt-5 flex justify-end gap-2">
         <button
@@ -3691,14 +3688,14 @@
           class="px-3 py-1.5 text-xs rounded-lg border"
           style="border-color: var(--border-strong); color: var(--text-muted);"
         >
-          Batal
+          {tx("cancel")}
         </button>
         <button
           onclick={executeDeleteWorkflow}
           class="px-3 py-1.5 text-xs font-medium rounded-lg"
           style="background: #D95F2B; color: #F4F6F8;"
         >
-          Hapus
+          {tx("delete")}
         </button>
       </div>
     </div>
