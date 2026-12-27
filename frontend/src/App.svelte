@@ -18,8 +18,6 @@
   });
 
   import { onMount } from "svelte";
-  import GitTerminal from "./lib/GitTerminal.svelte";
-  let gitOpen = $state(false);
   import { SvelteFlow, Background, Controls, MiniMap } from "@xyflow/svelte";
   import NoctNode from "./NoctNode.svelte";
   import NoctLogo from "./NoctLogo.svelte";
@@ -3708,5 +3706,3 @@
 <OnboardingTour bind:active={showTour} />
 
 
-<button onclick={() => (gitOpen = !gitOpen)} style="position:fixed;right:16px;bottom:16px;z-index:9999;padding:8px 12px;border-radius:8px;border:1px solid var(--border,#23262d);background:var(--surface,#0c0d10);color:var(--text,#e5e7eb);font-size:12px;font-family:ui-monospace,monospace;cursor:pointer;">Terminal</button>
-<GitTerminal bind:open={gitOpen} />
