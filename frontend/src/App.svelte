@@ -399,14 +399,16 @@
   let authReady = $state(false);
   let lang = $state(initLang());
   const tx = (k) => DICT[lang]?.[k] ?? k;
-  const TPL_KEY = {
-    "Cek HTTP Uptime → Alert Discord": ["tpl1Title", "tpl1Desc"],
-    "Webhook → Filter Kondisi → Telegram": ["tpl2Title", "tpl2Desc"],
-    "Cron → Shell Healthcheck": ["tpl3Title", "tpl3Desc"],
-    "HTTP Fetch → Set JSON Patch → Notify": ["tpl4Title", "tpl4Desc"],
+  const tplPair = (tpl) => {
+    const n = String(tpl.name || "");
+    if (n.includes("Uptime")) return ["tpl1Title", "tpl1Desc"];
+    if (n.includes("Telegram")) return ["tpl2Title", "tpl2Desc"];
+    if (n.includes("Healthcheck")) return ["tpl3Title", "tpl3Desc"];
+    if (n.includes("JSON Patch")) return ["tpl4Title", "tpl4Desc"];
+    return null;
   };
-  const tplName = (tpl) => (TPL_KEY[tpl.name] ? tx(TPL_KEY[tpl.name][0]) : tpl.name);
-  const tplDesc = (tpl) => (TPL_KEY[tpl.name] ? tx(TPL_KEY[tpl.name][1]) : tpl.desc);
+  const tplName = (tpl) => { const p = tplPair(tpl); return p ? tx(p[0]) : tpl.name; };
+  const tplDesc = (tpl) => { const p = tplPair(tpl); return p ? tx(p[1]) : tpl.desc; };
 
   let authTab = $state("login");
   let wfCron = $state("");
@@ -3183,7 +3185,7 @@
               class="noct-card-lift p-5 rounded-xl border flex flex-col gap-3"
               style="background: var(--surface); border-color: var(--border);"
             >
-              <div class="text-sm font-semibold">{tpl.name}</div>
+              <div class="text-sm font-semibold">{tplName(tpl)}</div>
               <p class="text-xs" style="color: var(--text-muted);">
                 {tplDesc(tpl)}
               </p>
