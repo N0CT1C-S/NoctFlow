@@ -9,7 +9,7 @@
   let history = $state([]);
   let histIdx = $state(-1);
   let logs = $state([
-    { type: "sys", text: tx("cliReady") }
+    { type: "sys", key: "cliReady" }
   ]);
 
   function push(type, text) {
