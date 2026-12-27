@@ -1250,7 +1250,7 @@
     }
     statusText = tx("saveFailed");
     statusKind = "error";
-    showToast("Gagal menyimpan workflow", "error");
+    showToast(tx("saveFailedToast"), "error");
     return false;
   }
 
@@ -3542,7 +3542,7 @@
                 class="rounded-lg px-2.5 py-1.5 border outline-none"
                 style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
               >
-                <option value="">Tanpa key (Ollama lokal)</option>
+                <option value="">{tx("aiNoKey")}</option>
                 {#each credentials as cr}
                   <option value={cr.name}>{cr.name} ({cr.service})</option>
                 {/each}
@@ -3573,9 +3573,7 @@
             />
           </div>
           <div class="flex flex-col gap-1 text-xs">
-            <span class="text-[10px]" style="color: var(--text-muted);">
-              Instruksi workflow
-            </span>
+            <span class="text-[10px]" style="color: var(--text-muted);">{tx("aiInstructionLabel")}</span>
             <textarea
               bind:value={aiBuildPrompt}
               rows="3"
@@ -3666,7 +3664,7 @@
 
     {#if toast}
       <div
-        class="noct-pop fixed bottom-5 right-5 z-50 flex items-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl"
+        class="noct-pop fixed bottom-16 right-5 z-50 flex items-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl"
         style="background: var(--surface); border-color: var(--border);"
       >
         <span
