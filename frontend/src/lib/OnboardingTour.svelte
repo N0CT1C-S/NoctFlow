@@ -60,32 +60,15 @@
 
   let idx = $state(0);
   let rect = $state(null);
-
   let step = $derived(steps[idx]);
-
-  function measure() {
-    if (!active) return;
-    const el = document.querySelector(step.selector);
-    if (!el) {
-      rect = null;
-      return;
-    }
-    const r = el.getBoundingClientRect();
-    rect = {
-      top: Math.max(0, r.top - 6),
-      left: Math.max(0, r.left - 6),
-      width: r.width + 12,
-      height: r.height + 12
-    };
-  }
 
   $effect(() => {
     if (!active) return;
-    const _i = idx;
+    const current = idx;
     let tries = 0;
     let timer;
     const run = () => {
-      const el = document.querySelector(steps[_i].selector);
+      const el = document.querySelector(steps[current].selector);
       if (el) {
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) {
@@ -104,11 +87,18 @@
         timer = setTimeout(run, 100);
       }
     };
+    const onKey = (e) => {
+      if (e.key === "Escape") finish();
+      if (e.key === "ArrowRight") next();
+      if (e.key === "ArrowLeft") prev();
+    };
     timer = setTimeout(run, 50);
     window.addEventListener("resize", run);
+    window.addEventListener("keydown", onKey);
     return () => {
       clearTimeout(timer);
       window.removeEventListener("resize", run);
+      window.removeEventListener("keydown", onKey);
     };
   });
 
@@ -132,12 +122,14 @@
       return "top: 50%; left: 50%; transform: translate(-50%, -50%);";
     }
     if (step.pos === "bottom") {
-      const left = Math.min(Math.max(16, rect.left), window.innerWidth - 320);
-      return `top: ${rect.top + rect.height + 12}px; left: ${left}px;`;
+      const left = Math.min(Math.max(16, rect.left), window.innerWidth - 316);
+      const top = Math.min(rect.top + rect.height + 12, window.innerHeight - 190);
+      return `top: ${top}px; left: ${left}px;`;
     }
     if (step.pos === "right") {
       const top = Math.min(Math.max(16, rect.top), window.innerHeight - 190);
-      return `top: ${top}px; left: ${rect.left + rect.width + 12}px;`;
+      const left = Math.min(rect.left + rect.width + 12, window.innerWidth - 316);
+      return `top: ${top}px; left: ${left}px;`;
     }
     const top = Math.min(Math.max(16, rect.top), window.innerHeight - 190);
     return `top: ${top}px; left: ${Math.max(16, rect.left - 312)}px;`;
