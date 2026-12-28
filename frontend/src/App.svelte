@@ -2820,6 +2820,9 @@
             fitView
             colorMode={theme}
             proOptions={{ hideAttribution: true }}
+            selectionOnDrag
+            selectionMode="partial"
+            panOnDrag={[1, 2]}
             onnodeclick={({ node }) => (selectedId = node.id)}
             onpaneclick={() => (selectedId = null)}
           >
