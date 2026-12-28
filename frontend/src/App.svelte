@@ -774,6 +774,28 @@
     showToast("Redo");
   }
 
+  let savedAccounts = $state(
+    JSON.parse(localStorage.getItem("noct-accounts") || "[]")
+  );
+  function rememberAccount(accUser, accToken) {
+    if (!accUser?.email || !accToken) return;
+    const list = savedAccounts.filter((a) => a.email !== accUser.email);
+    list.unshift({ name: accUser.name, email: accUser.email, token: accToken });
+    savedAccounts = list.slice(0, 5);
+    localStorage.setItem("noct-accounts", JSON.stringify(savedAccounts));
+  }
+  async function switchAccount(acc) {
+    if (!acc?.token) return;
+    token = acc.token;
+    localStorage.setItem("noct-token", token);
+    await refreshAllData();
+    showToast("Pindah ke " + acc.name);
+  }
+  function removeSavedAccount(email) {
+    savedAccounts = savedAccounts.filter((a) => a.email !== email);
+    localStorage.setItem("noct-accounts", JSON.stringify(savedAccounts));
+  }
+
   let nodes = $state.raw([
     {
       id: "1",
@@ -1040,6 +1062,7 @@
       user = data.user;
       editName = user.name;
       localStorage.setItem("noct-token", token);
+      rememberAccount(user, token);
       authPassword = "";
       await refreshAllData();
       showToast(`${user.name}`);
@@ -3708,6 +3731,33 @@
                 Ganti Akun
               </button>
             </div>
+            {#if savedAccounts.filter((a) => a.email !== user.email).length > 0}
+              <div class="flex flex-col gap-1.5 pt-2 border-t" style="border-color: var(--border);">
+                <span class="text-[10px] uppercase tracking-wider" style="color: var(--text-dim);">
+                  Akun Tersimpan
+                </span>
+                {#each savedAccounts.filter((a) => a.email !== user.email) as acc}
+                  <div class="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onclick={() => switchAccount(acc)}
+                      class="text-left hover:opacity-80 cursor-pointer truncate"
+                      style="color: var(--text-muted);"
+                    >
+                      {acc.name} ({acc.email})
+                    </button>
+                    <button
+                      type="button"
+                      onclick={() => removeSavedAccount(acc.email)}
+                      class="text-[10px] px-2 py-0.5 rounded border cursor-pointer shrink-0"
+                      style="border-color: var(--border); color: var(--text-dim);"
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                {/each}
+              </div>
+            {/if}
             <div class="flex items-center justify-between">
               <span style="color: var(--text-muted);">{tx("gridCanvas")}</span>
               <button
