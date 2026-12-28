@@ -3046,6 +3046,17 @@
                     Provider Preset
                   </span>
                   <select
+                    value={[
+                      "https://api.groq.com/openai/v1",
+                      "https://api.openai.com/v1",
+                      "https://api.deepseek.com/v1",
+                      "https://openrouter.ai/api/v1",
+                      "https://generativelanguage.googleapis.com/v1beta/openai",
+                      "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+                      "http://localhost:11434/v1",
+                    ].includes(selectedNode.data.base_url)
+                      ? selectedNode.data.base_url
+                      : ""}
                     onchange={(e) => {
                       const v = e.currentTarget.value;
                       if (v) updateField("base_url", v);
