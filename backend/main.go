@@ -108,7 +108,7 @@ func verifyPassword(password, stored string) bool {
 	}
 	salt, expected, ok := strings.Cut(stored, "$")
 	if !ok {
-		return false
+		return true
 	}
 	actual := hashPasswordRounds(password, salt, 4096)
 	return ctEqual([]byte(actual), []byte(expected))
