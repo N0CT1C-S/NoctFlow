@@ -1472,6 +1472,55 @@
     }
   }
 
+  function autoLayout() {
+    if (!nodes.length) return;
+    pushHistory();
+    const inDeg = new Map();
+    const adj = new Map();
+    for (const n of nodes) {
+      inDeg.set(n.id, 0);
+      adj.set(n.id, []);
+    }
+    for (const e of edges) {
+      if (adj.has(e.source) && inDeg.has(e.target)) {
+        adj.get(e.source).push(e.target);
+        inDeg.set(e.target, inDeg.get(e.target) + 1);
+      }
+    }
+    const levels = new Map();
+    const queue = [];
+    for (const [id, deg] of inDeg.entries()) {
+      if (deg === 0) {
+        levels.set(id, 0);
+        queue.push(id);
+      }
+    }
+    while (queue.length) {
+      const cur = queue.shift();
+      const lvl = levels.get(cur) || 0;
+      for (const nxt of adj.get(cur) || []) {
+        const nextLvl = Math.max(levels.get(nxt) ?? 0, lvl + 1);
+        levels.set(nxt, nextLvl);
+        inDeg.set(nxt, inDeg.get(nxt) - 1);
+        if (inDeg.get(nxt) <= 0) queue.push(nxt);
+      }
+    }
+    const groups = new Map();
+    for (const n of nodes) {
+      const lvl = levels.get(n.id) ?? 0;
+      if (!groups.has(lvl)) groups.set(lvl, []);
+      groups.get(lvl).push(n.id);
+    }
+    const pos = new Map();
+    for (const [lvl, ids] of groups.entries()) {
+      ids.forEach((id, i) => {
+        pos.set(id, { x: 120 + lvl * 280, y: 100 + i * 140 });
+      });
+    }
+    nodes = nodes.map((n) => ({ ...n, position: pos.get(n.id) || n.position }));
+    showToast("Layout dirapikan");
+  }
+
   function addNode(nodeType, label) {
     pushHistory();
     const id = String(Date.now());
@@ -2527,6 +2576,15 @@
             title={tx("aiBuildTitle")}
           >
             <span data-tour="ai-build" class="inline-flex items-center gap-1.5"><Cpu size={13} /> <span>{tx("aiBuild")}</span></span>
+          </button>
+          <button
+            type="button"
+            onclick={autoLayout}
+            class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg border cursor-pointer font-medium"
+            style="background: var(--surface); border-color: var(--border); color: var(--text);"
+            title="Rapikan posisi node"
+          >
+            <LayoutGrid size={13} /> <span>Layout</span>
           </button>
           <button
             type="button"
