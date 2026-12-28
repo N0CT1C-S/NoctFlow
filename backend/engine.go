@@ -512,7 +512,19 @@ func callChatCompletions(
 		return "", err
 	}
 	if status < 200 || status > 299 {
-		return "", errors.New(truncateOutput(fmt.Sprintf("AI HTTP %d: %s", status, text)))
+		msg := text
+		if p, e := decodeValueBytes([]byte(text)); e == nil {
+			if m, ok := p.(map[string]any); ok {
+				if em, ok := m["error"].(map[string]any); ok {
+					if s, ok := em["message"].(string); ok && strings.TrimSpace(s) != "" {
+						msg = s
+					}
+				} else if s, ok := m["message"].(string); ok && strings.TrimSpace(s) != "" {
+					msg = s
+				}
+			}
+		}
+		return "", errors.New(truncateOutput(fmt.Sprintf("AI HTTP %d: %s", status, msg)))
 	}
 	parsed, err := decodeValueBytes([]byte(text))
 	if err != nil {
