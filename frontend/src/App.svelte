@@ -3059,6 +3059,7 @@
                     <option value="https://api.deepseek.com/v1">DeepSeek</option>
                     <option value="https://openrouter.ai/api/v1">OpenRouter</option>
                     <option value="https://generativelanguage.googleapis.com/v1beta/openai">Gemini</option>
+                    <option value="https://dashscope-intl.aliyuncs.com/compatible-mode/v1">Qwen (DashScope)</option>
                     <option value="http://localhost:11434/v1">Ollama (Lokal)</option>
                   </select>
                   <span class="text-[10px]" style="color: var(--text-muted);">
