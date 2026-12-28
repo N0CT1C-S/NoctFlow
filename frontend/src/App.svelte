@@ -716,6 +716,40 @@
   let toast = $state(null);
   let toastTimer = null;
 
+  let tplQuery = $state("");
+  let tplCat = $state("Semua");
+  const tplCats = ["Semua", "AI Agent", "Monitoring", "Webhook", "Jadwal"];
+  let filteredTemplates = $derived(
+    TEMPLATES.filter((tpl) => {
+      const name = tplName(tpl).toLowerCase();
+      const desc = tplDesc(tpl).toLowerCase();
+      const q = tplQuery.trim().toLowerCase();
+      const matchQuery = !q || name.includes(q) || desc.includes(q);
+      if (!matchQuery) return false;
+      if (tplCat === "Semua") return true;
+      if (tplCat === "AI Agent") return tpl.id.includes("ai") || tpl.nodes.some((n) => n.type === "ai_agent");
+      if (tplCat === "Monitoring") return tpl.id.includes("uptime") || tpl.id.includes("http") || name.includes("health");
+      if (tplCat === "Webhook") return tpl.id.includes("webhook") || tpl.nodes.some((n) => n.type === "webhook");
+      if (tplCat === "Jadwal") return Boolean(tpl.cron_expr) || tpl.id.includes("cron");
+      return true;
+    })
+  );
+
+  $effect(() => {
+    const onKey = (e) => {
+      if (nav !== "editor") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveWorkflow();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        runWorkflow();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   let nodes = $state.raw([
     {
       id: "1",
@@ -3364,27 +3398,55 @@
           </div>
         </div>
       {:else if nav === "templates"}
-        <div
-          class="noct-view-in flex-1 p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4 content-start"
-        >
-          {#each TEMPLATES as tpl}
-            <div
-              class="noct-card-lift p-5 rounded-xl border flex flex-col gap-3"
-              style="background: var(--surface); border-color: var(--border);"
-            >
-              <div class="text-sm font-semibold">{tplName(tpl)}</div>
-              <p class="text-xs" style="color: var(--text-muted);">
-                {tplDesc(tpl)}
-              </p>
-              <button
-                onclick={() => useTemplate(tpl)}
-                class="self-start px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                style="background: var(--accent); color: var(--accent-text);"
-              >
-                {tx("useTemplate")}
-              </button>
+        <div class="noct-view-in flex-1 p-6 overflow-y-auto flex flex-col gap-4">
+          <div class="flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
+            <input
+              bind:value={tplQuery}
+              placeholder="Cari template..."
+              class="w-full md:w-72 rounded-lg px-3 py-2 text-xs border"
+              style="background: var(--surface); border-color: var(--border); color: var(--text);"
+            />
+            <div class="flex flex-wrap gap-1.5">
+              {#each tplCats as cat}
+                <button
+                  type="button"
+                  onclick={() => (tplCat = cat)}
+                  class="px-3 py-1.5 rounded-lg text-xs border cursor-pointer"
+                  style={tplCat === cat
+                    ? "background: var(--accent); color: var(--accent-text); border-color: var(--accent);"
+                    : "background: var(--surface); color: var(--text-muted); border-color: var(--border);"}
+                >
+                  {cat}
+                </button>
+              {/each}
             </div>
-          {/each}
+          </div>
+          {#if filteredTemplates.length === 0}
+            <div class="text-xs py-10 text-center" style="color: var(--text-muted);">
+              Template tidak ditemukan.
+            </div>
+          {:else}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 content-start">
+              {#each filteredTemplates as tpl}
+                <div
+                  class="noct-card-lift p-5 rounded-xl border flex flex-col gap-3"
+                  style="background: var(--surface); border-color: var(--border);"
+                >
+                  <div class="text-sm font-semibold">{tplName(tpl)}</div>
+                  <p class="text-xs" style="color: var(--text-muted);">
+                    {tplDesc(tpl)}
+                  </p>
+                  <button
+                    onclick={() => useTemplate(tpl)}
+                    class="self-start px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                    style="background: var(--accent); color: var(--accent-text);"
+                  >
+                    {tx("useTemplate")}
+                  </button>
+                </div>
+              {/each}
+            </div>
+          {/if}
         </div>
       {:else if nav === "executions"}
         <div
