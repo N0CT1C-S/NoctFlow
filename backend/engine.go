@@ -448,6 +448,7 @@ func callChatCompletions(
 	systemPrompt string,
 	userPrompt string,
 	timeoutSecs uint64,
+	maxTokens uint64,
 ) (string, error) {
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if base == "" {
@@ -475,7 +476,7 @@ func callChatCompletions(
 	payload := map[string]any{
 		"model":      strings.TrimSpace(model),
 		"messages":   messages,
-		"max_tokens": 512,
+		"max_tokens": maxTokens,
 	}
 	bodyBytes, err := marshalJSON(payload)
 	if err != nil {
@@ -667,8 +668,13 @@ func executeNodeOnce(node *NodeItem, data map[string]any, contextValue any, clie
 			timeoutSecs = v
 		}
 		timeoutSecs = clampU64(timeoutSecs, 1, 30)
+		maxTokens := uint64(512)
+		if v, ok := asUint64(data["max_tokens"]); ok {
+			maxTokens = v
+		}
+		maxTokens = clampU64(maxTokens, 1, 4096)
 
-		content, err := callChatCompletions(client, baseURL, model, apiKey, systemPrompt, prompt, timeoutSecs)
+		content, err := callChatCompletions(client, baseURL, model, apiKey, systemPrompt, prompt, timeoutSecs, maxTokens)
 		if err != nil {
 			return nil, err
 		}

@@ -1692,7 +1692,7 @@ func (s *server) handleGenerateWorkflowAi(w http.ResponseWriter, r *http.Request
 		tr.DisableCompression = true
 		return tr
 	}()}
-	rawContent, err := callChatCompletions(client, baseURL, model, apiKey, workflowGeneratorSystemPrompt, userPrompt, 30)
+	rawContent, err := callChatCompletions(client, baseURL, model, apiKey, workflowGeneratorSystemPrompt, userPrompt, 30, 2048)
 	if err != nil {
 		tempEnv := make(map[string]string)
 		if apiKey != "" {
