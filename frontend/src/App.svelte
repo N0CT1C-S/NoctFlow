@@ -3303,9 +3303,22 @@
                       <span class="font-medium text-[11px]">
                         {log.node_type}
                       </span>
-                      <span class="text-[10px] font-mono uppercase">
-                        {log.status}
-                      </span>
+                      <div class="flex items-center gap-2">
+                        <span class="text-[10px] font-mono uppercase">
+                          {log.status}
+                        </span>
+                        <button
+                          type="button"
+                          onclick={() => {
+                            navigator.clipboard?.writeText(String(log.output ?? ""));
+                            showToast("Output disalin");
+                          }}
+                          class="text-[10px] px-1.5 py-0.5 rounded border cursor-pointer hover:opacity-80"
+                          style="border-color: var(--border); color: var(--text-muted);"
+                        >
+                          Copy
+                        </button>
+                      </div>
                     </div>
                     <pre
                       class="whitespace-pre-wrap break-all font-mono text-[10px]"
