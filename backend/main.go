@@ -1982,10 +1982,12 @@ func (s *server) startScheduler() {
 	go func() {
 		lastRun := make(map[string]time.Time)
 		lastCronMin := make(map[string]string)
+		running := make(map[string]bool)
+		var runMu sync.Mutex
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
 		for range ticker.C {
-			rows, err := s.db.Query(`SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at FROM workflows WHERE active = 1 AND (interval_secs > 0 OR cron_expr != '')`)
+			rows, err := s.db.Query(`SELECT id, user_id, name, nodes_json, edges_json, active, interval_secs, cron_expr, created_at FROM workflows WHERE active = 1`)
 			if err != nil {
 				continue
 			}
@@ -2011,6 +2013,12 @@ func (s *server) startScheduler() {
 			utcNow := now.UTC()
 			minKey := utcNow.Format("2006-01-02 15:04")
 			for _, wf := range wfs {
+				runMu.Lock()
+				isRunning := running[wf.ID]
+				runMu.Unlock()
+				if isRunning {
+					continue
+				}
 				intervalDue := false
 				if wf.IntervalSecs > 0 {
 					if prev, ok := lastRun[wf.ID]; ok {
@@ -2027,15 +2035,24 @@ func (s *server) startScheduler() {
 						cronDue = true
 					}
 				}
-				if intervalDue || cronDue {
+				continuousDue := wf.IntervalSecs <= 0 && strings.TrimSpace(wf.CronExpr) == ""
+				if intervalDue || cronDue || continuousDue {
 					if intervalDue {
 						lastRun[wf.ID] = now
 					}
 					if cronDue {
 						lastCronMin[wf.ID] = minKey
 					}
+					runMu.Lock()
+					running[wf.ID] = true
+					runMu.Unlock()
 					wfCopy := wf
 					go func() {
+						defer func() {
+							runMu.Lock()
+							delete(running, wfCopy.ID)
+							runMu.Unlock()
+						}()
 						_, _ = s.runAndStore(&wfCopy, map[string]any{"trigger": "schedule"}, s.liveLogs)
 					}()
 				}
