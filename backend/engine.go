@@ -473,8 +473,9 @@ func callChatCompletions(
 	messages = append(messages, map[string]any{"role": "user", "content": userPrompt})
 
 	payload := map[string]any{
-		"model":    strings.TrimSpace(model),
-		"messages": messages,
+		"model":      strings.TrimSpace(model),
+		"messages":   messages,
+		"max_tokens": 512,
 	}
 	bodyBytes, err := marshalJSON(payload)
 	if err != nil {
