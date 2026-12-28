@@ -2021,8 +2021,12 @@ func (s *server) startScheduler() {
 				}
 				intervalDue := false
 				if wf.IntervalSecs > 0 {
+					minInterval := wf.IntervalSecs
+					if minInterval < 10 {
+						minInterval = 10
+					}
 					if prev, ok := lastRun[wf.ID]; ok {
-						if int64(now.Sub(prev)/time.Second) >= wf.IntervalSecs {
+						if int64(now.Sub(prev)/time.Second) >= minInterval {
 							intervalDue = true
 						}
 					} else {
@@ -2035,9 +2039,18 @@ func (s *server) startScheduler() {
 						cronDue = true
 					}
 				}
-				continuousDue := wf.IntervalSecs <= 0 && strings.TrimSpace(wf.CronExpr) == ""
+				continuousDue := false
+				if wf.IntervalSecs <= 0 && strings.TrimSpace(wf.CronExpr) == "" {
+					if prev, ok := lastRun[wf.ID]; ok {
+						if int64(now.Sub(prev)/time.Second) >= 10 {
+							continuousDue = true
+						}
+					} else {
+						lastRun[wf.ID] = now
+					}
+				}
 				if intervalDue || cronDue || continuousDue {
-					if intervalDue {
+					if intervalDue || continuousDue {
 						lastRun[wf.ID] = now
 					}
 					if cronDue {
