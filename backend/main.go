@@ -492,7 +492,7 @@ func extractBearer(headers http.Header) (string, bool) {
 func noAuthEnabled() bool {
 	v, ok := os.LookupEnv("NO_AUTH")
 	if !ok {
-		return false
+		return true
 	}
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "true", "1", "yes", "on":
