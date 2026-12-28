@@ -3043,6 +3043,25 @@
 
                 {#if selectedNode.data.nodeType === "ai_agent"}
                   <span class="text-[10px]" style="color: var(--text-muted);">
+                    Provider Preset
+                  </span>
+                  <select
+                    onchange={(e) => {
+                      const v = e.currentTarget.value;
+                      if (v) updateField("base_url", v);
+                    }}
+                    class="rounded-lg px-2.5 py-1.5 border text-[11px]"
+                    style="background: var(--surface-alt); border-color: var(--border); color: var(--text);"
+                  >
+                    <option value="">-- Pilih Provider (Custom) --</option>
+                    <option value="https://api.groq.com/openai/v1">Groq</option>
+                    <option value="https://api.openai.com/v1">OpenAI</option>
+                    <option value="https://api.deepseek.com/v1">DeepSeek</option>
+                    <option value="https://openrouter.ai/api/v1">OpenRouter</option>
+                    <option value="https://generativelanguage.googleapis.com/v1beta/openai">Gemini</option>
+                    <option value="http://localhost:11434/v1">Ollama (Lokal)</option>
+                  </select>
+                  <span class="text-[10px]" style="color: var(--text-muted);">
                     Base URL (OpenAI-compatible)
                   </span>
                   <input
