@@ -2474,7 +2474,15 @@
           <div class="hidden sm:flex items-center gap-2 mr-1">
             <button
               type="button"
-              onclick={() => (wfActive = !wfActive)}
+              onclick={async () => {
+                wfActive = !wfActive;
+                edges = edges.map((e) => ({
+                  ...e,
+                  animated: wfActive,
+                  style: wfActive ? "stroke: #22c55e; stroke-width: 2;" : "",
+                }));
+                if (savedId) await saveWorkflow();
+              }}
               data-tour="toggle"
               aria-label="Toggle status workflow"
               title={wfActive ? tx("scheduleOff") : tx("scheduleOn")}
