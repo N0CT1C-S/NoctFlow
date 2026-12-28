@@ -750,6 +750,30 @@
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  let undoStack = [];
+  let redoStack = [];
+  function pushHistory() {
+    undoStack.push(JSON.stringify({ nodes, edges }));
+    if (undoStack.length > 30) undoStack.shift();
+    redoStack = [];
+  }
+  function undoCanvas() {
+    if (!undoStack.length) return;
+    redoStack.push(JSON.stringify({ nodes, edges }));
+    const prev = JSON.parse(undoStack.pop());
+    nodes = prev.nodes;
+    edges = prev.edges;
+    showToast("Undo");
+  }
+  function redoCanvas() {
+    if (!redoStack.length) return;
+    undoStack.push(JSON.stringify({ nodes, edges }));
+    const next = JSON.parse(redoStack.pop());
+    nodes = next.nodes;
+    edges = next.edges;
+    showToast("Redo");
+  }
+
   let nodes = $state.raw([
     {
       id: "1",
@@ -1425,12 +1449,31 @@
     } else if (key === "v") {
       if (copiedNodes.length) {
         e.preventDefault();
+        pushHistory();
         pasteCopiedNodes();
+      }
+    } else if (key === "d") {
+      if (nav === "editor" && nodes.some((n) => n.selected || n.id === selectedId)) {
+        e.preventDefault();
+        pushHistory();
+        copySelectedNodes();
+        pasteCopiedNodes();
+      }
+    } else if (key === "z" && !e.shiftKey) {
+      if (nav === "editor") {
+        e.preventDefault();
+        undoCanvas();
+      }
+    } else if ((key === "z" && e.shiftKey) || key === "y") {
+      if (nav === "editor") {
+        e.preventDefault();
+        redoCanvas();
       }
     }
   }
 
   function addNode(nodeType, label) {
+    pushHistory();
     const id = String(Date.now());
     const col = nodes.length % 3;
     const row = Math.floor(nodes.length / 3);
